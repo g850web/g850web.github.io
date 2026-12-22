@@ -37,7 +37,7 @@ const Files = {
   "js/ui/message.js": "sha256-UWUdU69x+p7N9HM0T5uyXCSSMeEee+8VCflnGi/7ZMQ=",
   "js/ui/offline.js": "sha256-9/kRQfYW9A9b5eRkAbC4ESy+WKqX7GjTHxh7kms2GkM=",
   "js/ui/recordwindow.js": "sha256-s9wO9yIfSnalORbeR5cadPzZ2G2mhka9JCdlnURWxtc=",
-  "js/ui/romwindow.js": "sha256-lxKo3a9QTuXTO8PixV2DIoQ0jTvl3YW9+cLwCtWtTlw=",
+  "js/ui/romwindow.js": "sha256-gXZqU9uKHZA+XwJWDyZ0nW00sm2iDA02SEf12voJhIc=",
   "js/ui/saving.js": "sha256-ZUAW1SJcn/ku4A2Kg5UQOHZT6TGlZEIm7Wm/Ut10SoY=",
   "js/ui/toolbar.js": "sha256-0dLmLZFJYb4ORKCK/nYjaxGmBiLYE/weF/VQ+gbj2wI=",
   "js/ui/touchpad.js": "sha256-loyqgoDd56ZUZWaEnb7N0w+DIzM22cU/F4CmTdeusoE=",
@@ -47,7 +47,7 @@ const Files = {
   "manifest.webmanifest": "sha256-0O2fNmhFIqfB+ij42KGfemFSRop+I8n0HcUtzx18Fhg=",
   "manifest_en.webmanifest": "sha256-tBNqORBPbfvNCsJRONONFcEKGIvJWYJzE2oklr8+e38=",
 };
-const Version = "66fbc368620b";
+const Version = "1f047f346136";
 // ---- ここまで ----
 
 /** この版のファイルを入れる所。同じサイト（origin）にほかのページがあっても混ざらないように、場所も名前に入れる。 */

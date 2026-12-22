@@ -30,8 +30,8 @@ export function showRomWindow() {
   $("romFile").value = $("romMsg").textContent = "";
   $("romNow").textContent = app.rom
     ? tr(
-        `いまは ${app.rom.name}（${app.rom.bytes.length / 1024}KB）で動いています。`,
-        `Running on ${app.rom.name} (${app.rom.bytes.length / 1024}KB) now.`,
+        `いまは ${app.rom.name}（${(app.rom.bytes.length >> 14) * 16}KB）で動いています。`,
+        `Running on ${app.rom.name} (${(app.rom.bytes.length >> 14) * 16}KB) now.`,
       )
     : tr("まだ ROM を選んでいません。", "No ROM is chosen yet.");
   $("romForget").disabled = !app.rom;
