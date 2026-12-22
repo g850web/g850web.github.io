@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      動かせるスクリプトと、読み込める先を決める（CSP）。sha256- は下のスクリプトの中身の値で、tests/files.test.mjs で
+      確かめる。
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
+        default-src 'self';
+        script-src 'self' 'wasm-unsafe-eval' 'sha256-YDBDVBpyUV4aJj5mObc3kdTk082O1HNLOD3h72scaOk=';
+        connect-src 'self';
+        img-src 'self' blob:;
+        media-src blob:;
+        manifest-src 'self' data:;
+        object-src 'none';
+        base-uri 'none';
+        form-action 'self'
+      "
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#2b2e33" />
+    <meta
+      name="description"
+      content="SHARP PC-G850 シリーズのポケットコンピュータを、手持ちの ROM でブラウザで動かすエミュレータ。"
+      data-en-content="An emulator of the SHARP PC-G850 series pocket computers that runs in the browser on your own ROM."
+    />
+    <title data-en="PC-G850 Web Emulator PokeComG850Web">PC-G850 Web エミュレータ PokeComG850Web</title>
+    <script>
+      // 表示の言語を、URL の ?lang=、前に選んだ言語、ブラウザの言語の順に決める（日本語でなければ英語）。
+      // 初めから正しい言語で出すため、本文より先に動かす。続きは js/lang.js。
+      {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("lang");
+        } catch {}
+        const asked = new URLSearchParams(location.search).get("lang");
+        const browser = /^ja\b/i.test(navigator.language) ? "ja" : "en";
+        document.documentElement.lang = [asked, saved].find(lang => lang === "ja" || lang === "en") ?? browser;
+        // 画面のテーマ色（黒・白）。続きは js/ui/helpwindow.js。
+        try {
+          document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark";
+        } catch {}
+      }
+    </script>
+    <link rel="stylesheet" href="css/style.css" />
+    <!-- スクリプトのファイルを、import をたどる前にまとめて読み始める（一覧は tests/files.test.mjs で確かめる） -->
+    <link rel="modulepreload" href="g850core.js" />
+    <link rel="modulepreload" href="js/afterimage.js" />
+    <link rel="modulepreload" href="js/audio.js" />
+    <link rel="modulepreload" href="js/bindings.js" />
+    <link rel="modulepreload" href="js/casedraw.js" />
+    <link rel="modulepreload" href="js/core.js" />
+    <link rel="modulepreload" href="js/gamepad.js" />
+    <link rel="modulepreload" href="js/keyboard.js" />
+    <link rel="modulepreload" href="js/lang.js" />
+    <link rel="modulepreload" href="js/layout.js" />
+    <link rel="modulepreload" href="js/lcd.js" />
+    <link rel="modulepreload" href="js/recorder.js" />
+    <link rel="modulepreload" href="js/screen.js" />
+    <link rel="modulepreload" href="js/store.js" />
+    <link rel="modulepreload" href="js/ui/controls.js" />
+    <link rel="modulepreload" href="js/ui/dom.js" />
+    <link rel="modulepreload" href="js/ui/helpwindow.js" />
+    <link rel="modulepreload" href="js/ui/homescreen.js" />
+    <link rel="modulepreload" href="js/ui/keysettings.js" />
+    <link rel="modulepreload" href="js/ui/machine.js" />
+    <link rel="modulepreload" href="js/ui/mainloop.js" />
+    <link rel="modulepreload" href="js/ui/message.js" />
+    <link rel="modulepreload" href="js/ui/offline.js" />
+    <link rel="modulepreload" href="js/ui/recordwindow.js" />
+    <link rel="modulepreload" href="js/ui/romwindow.js" />
+    <link rel="modulepreload" href="js/ui/saving.js" />
+    <link rel="modulepreload" href="js/ui/toolbar.js" />
+    <link rel="modulepreload" href="js/ui/touchpad.js" />
+    <link rel="modulepreload" href="js/ui/urlprogram.js" />
+    <link rel="modulepreload" href="js/ui/view.js" />
+    <link rel="modulepreload" href="js/ui/volume.js" />
+    <link rel="icon" href="favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PokeComG850" />
+  </head>
+  <body>
+    <!-- 何度か使う絵：共有（箱から上向きの矢印）と、残像（重なった四角） -->
+    <svg id="shapes" width="0" height="0" aria-hidden="true">
+      <symbol id="iconShare" viewBox="0 0 24 24">
+        <path d="M7.5 10h-3v11.5h15V10h-3M12 15.5v-13M8 6.5l4-4 4 4" />
+      </symbol>
+      <symbol id="iconAfterimage" viewBox="0 0 24 24">
+        <path d="M2.5 12.500v9h9" opacity="0.4" />
+        <path d="M7 8v9h9" opacity="0.7" />
+        <path d="M11.500 3.500h9v9h-9z" />
+      </symbol>
+    </svg>
+    <header id="bar">
+      <span class="title">PokeComG850<small>Web</small></span>
+      <button id="btnPause">⏸</button>
+      <button id="btnSound" aria-expanded="false" aria-controls="volume">🔊</button>
+      <button id="btnRecord" hidden><span class="rec"></span><span id="recordTime"></span></button>
+      <button id="btnFull" hidden>⛶</button>
+      <select
+        id="viewMode"
+        title="表示（画面だけの表示は、画面をダブルクリック・ダブルタップしても戻せます）"
+        data-en-title="View (double-click or double-tap the screen to leave the screen-only view)"
+      >
+        <option value="auto" data-en="Auto">自動</option>
+        <option value="whole" data-en="Whole">全体</option>
+        <option value="split" data-en="Split">2段</option>
+        <option value="screen" data-en="Screen only">画面だけ</option>
+        <option value="game" data-en="Game">ゲーム</option>
+      </select>
+      <button
+        id="btnKeys"
+        title="キーの割り当て（キーボード・コントローラー）"
+        data-en-title="Key bindings (keyboard and controller)"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M7.5 6.5h9a5 5 0 0 1 4.9 4l1 4.8a2.6 2.6 0 0 1-4.6 2.1L16 15H8l-1.800 2.400a2.600 2.600 0 0 1-4.600-2.100l1-4.800a5 5 0 0 1 4.900-4ZM8 8.800v4M6 10.800h4M15 12.200v.01M17.500 9.700v.01"
+          />
+        </svg>
+      </button>
+      <button id="btnReset" title="リセット（RAM は残る）" data-en-title="Reset (RAM is kept)">⟲</button>
+      <button id="btnRom" title="ROM を選ぶ" data-en-title="Choose the ROM">
+        <svg class="icon chip-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M2 7.500h20v9H2v-2.500a2 2 0 0 0 0-4zM6 7.500V4M10 7.500V4M14 7.500V4M18 7.500V4M6 16.500V20M10 16.500V20M14 16.500V20M18 16.500V20"
+          />
+        </svg>
+      </button>
+      <button id="btnAfterimage">
+        <svg class="icon" aria-hidden="true"><use href="#iconAfterimage" /></svg>
+      </button>
+      <button id="btnHelp" title="使い方" data-en-title="Help">？</button>
+    </header>
+    <!-- 音のボタンの下に出す音量の調整（js/ui/volume.js） -->
+    <div id="volume" role="group" aria-label="音量" data-en-aria-label="Volume" hidden>
+      <button id="volumeMute">🔊</button>
+      <input type="range" id="volumeRange" min="0" max="100" aria-label="音量" data-en-aria-label="Volume" />
+      <output id="volumeNow"></output>
+    </div>
+    <main id="stage">
+      <canvas
+        id="lcd"
+        aria-label="PC-G850 の画面とキーボード"
+        data-en-aria-label="The screen and keyboard of the PC-G850"
+      ></canvas>
+      <!-- 「ゲーム」の表示のボタン（js/ui/touchpad.js）。data-control はコントローラーのボタンの名前 -->
+      <div id="touchPad" hidden>
+        <div id="padCross" role="img" aria-label="十字キー" data-en-aria-label="D-pad">
+          <span data-control="Up">▲</span>
+          <span data-control="Left">◀</span>
+          <span data-control="Right">▶</span>
+          <span data-control="Down">▼</span>
+        </div>
+        <div id="padButtons" role="img" aria-label="A・B・X・Y のボタン" data-en-aria-label="A, B, X and Y buttons">
+          <span data-control="Y"><b>Y</b><small></small></span>
+          <span data-control="X"><b>X</b><small></small></span>
+          <span data-control="B"><b>B</b><small></small></span>
+          <span data-control="A"><b>A</b><small></small></span>
+        </div>
+      </div>
+    </main>
+    <div id="status" role="status"><span lang="ja">読み込んでいます…</span><span lang="en">Loading…</span></div>
+    <div id="update" role="status" hidden>
+      <span lang="ja">新しい版があります。</span><span lang="en">A new version is ready.</span>
+      <button id="updateNow" class="primary"><span lang="ja">更新</span><span lang="en">Update</span></button>
+      <button id="updateLater"><span lang="ja">あとで</span><span lang="en">Later</span></button>
+    </div>
+
+    <dialog id="dlgHome">
+      <form method="dialog">
+        <h2><span lang="ja">アドレス欄のない画面で使う</span><span lang="en">Use it without the address bar</span></h2>
+        <p lang="ja">iPhone では、ホーム画面に作ったアイコンから開くと、アドレス欄が消えます。</p>
+        <p lang="en">
+          On the iPhone, the address bar is gone when you open the emulator from an icon on the Home Screen.
+        </p>
+        <ol class="steps">
+          <li lang="ja">
+            ブラウザの共有ボタン（<svg class="icon" aria-hidden="true"><use href="#iconShare" /></svg>）を押す。
+          </li>
+          <li lang="en">
+            Tap the Share button of the browser (<svg class="icon" aria-hidden="true"><use href="#iconShare" /></svg>).
+          </li>
+          <li lang="ja">「ホーム画面に追加」を選ぶ（「その他」の中にあることもある）。</li>
+          <li lang="en">Choose "Add to Home Screen" (it may be under "More").</li>
+          <li lang="ja">できたアイコンから開く。</li>
+          <li lang="en">Open the new icon.</li>
+        </ol>
+        <p class="small" lang="ja">いまの ROM と RAM の中身は、アイコンの側に引き継がれません。</p>
+        <p class="small" lang="en">The ROM and RAM in use now are not carried over to the icon.</p>
+        <div class="buttons">
+          <button id="homeClose" class="primary"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlgKeys">
+      <form method="dialog">
+        <h2><span lang="ja">キーの割り当て</span><span lang="en">Key bindings</span></h2>
+        <div class="tabs" role="tablist">
+          <button type="button" id="tabKeys" role="tab" aria-controls="panelKeys">
+            <span lang="ja">PC のキーボード</span><span lang="en">PC keyboard</span>
+          </button>
+          <button type="button" id="tabPad" role="tab" aria-controls="panelPad">
+            <span lang="ja">コントローラー</span><span lang="en">Controller</span>
+          </button>
+        </div>
+        <div id="panelKeys" role="tabpanel" aria-labelledby="tabKeys">
+          <p class="small" lang="ja">PC にないキーの割り当てです。「＋」のあとにキーを押すと足せ、✕ の札で外せます。</p>
+          <p class="small" lang="en">
+            Keys that a PC does not have. Press ＋ and then a key to add one, or a label with ✕ to remove it.
+          </p>
+        </div>
+        <div id="panelPad" role="tabpanel" aria-labelledby="tabPad">
+          <p>
+            <label
+              ><input type="checkbox" id="padUse" /> <span lang="ja">コントローラーを使う</span
+              ><span lang="en">Use the controller</span></label
+            >
+          </p>
+          <p id="padName" class="small"></p>
+          <p>
+            <span lang="ja">十字キーと左スティック：</span><span lang="en">D-pad and left stick:</span>
+            <button type="button" id="padNumeric">
+              <span lang="ja">テンキー 2・4・6・8</span><span lang="en">Number keys 2, 4, 6, 8</span>
+            </button>
+            <button type="button" id="padCursor">
+              <span lang="ja">カーソルキー</span><span lang="en">Cursor keys</span>
+            </button>
+          </p>
+        </div>
+        <p id="keyMsg" class="notice" role="status"></p>
+        <div class="bindings">
+          <table id="keyTable">
+            <thead>
+              <tr>
+                <th><span lang="ja">本体のキー</span><span lang="en">Machine</span></th>
+                <th><span lang="ja">PC のキー</span><span lang="en">PC key</span></th>
+              </tr>
+            </thead>
+            <tbody id="keyRows"></tbody>
+          </table>
+          <table id="padTable">
+            <thead>
+              <tr>
+                <th><span lang="ja">ボタン</span><span lang="en">Button</span></th>
+                <th><span lang="ja">本体のキー</span><span lang="en">Machine key</span></th>
+              </tr>
+            </thead>
+            <tbody id="padRows"></tbody>
+          </table>
+        </div>
+        <div class="buttons">
+          <button type="button" id="keyDefaults">
+            <span lang="ja">初めの設定に戻す</span><span lang="en">Restore defaults</span>
+          </button>
+          <button type="button" id="keysClose" class="primary">
+            <span lang="ja">閉じる</span><span lang="en">Close</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlgRecord">
+      <form method="dialog">
+        <h2><span lang="ja">録画しました</span><span lang="en">Recorded</span></h2>
+        <video id="recordVideo" controls playsinline></video>
+        <p id="recordInfo" class="small"></p>
+        <p class="small" lang="ja">閉じると、この録画は消えます。</p>
+        <p class="small" lang="en">Closing this discards the recording.</p>
+        <div class="buttons">
+          <button type="button" id="recordClose"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
+          <button type="button" id="recordShare" hidden>
+            <span lang="ja">ほかのアプリで送る</span><span lang="en">Send with another app</span>
+          </button>
+          <a id="recordSave" class="button primary"><span lang="ja">保存</span><span lang="en">Save</span></a>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlgRom">
+      <form method="dialog">
+        <h2>ROM</h2>
+        <p lang="ja">
+          手持ちの PC-G850 系（PC-G850・G850S・G850V・G850VS）の ROM を選んでください。選んだ ROM
+          は<b>この端末のブラウザの中だけ</b>に保存し、どこにも送りません。
+        </p>
+        <p lang="en">
+          Choose your own ROM of the PC-G850 series (PC-G850, G850S, G850V, G850VS). It is kept
+          <b>only in the browser on this device</b> and is never sent anywhere.
+        </p>
+        <p class="small" lang="ja">
+          16KB の頁を順に並べたファイル（先頭に 64 バイトの RAM 初期値が付いていてもよい）。
+        </p>
+        <p class="small" lang="en">
+          A file of the 16KB pages in order (optionally with the 64-byte RAM image in front).
+        </p>
+        <p>
+          <label
+            ><span lang="ja">ROM を選ぶ</span><span lang="en">Choose a ROM</span><br /><input
+              type="file"
+              id="romFile"
+              accept=".rom,.ROM,.bin,.BIN"
+          /></label>
+        </p>
+        <p id="romNow" class="small"></p>
+        <p id="romMsg" class="small error"></p>
+        <p>
+          <label
+            ><span lang="ja">外観</span><span lang="en">Case</span>
+            <select id="appearance">
+              <option value="PC-G850">PC-G850</option>
+              <option value="PC-G850S">PC-G850S</option>
+              <option value="PC-G850V">PC-G850V</option>
+              <option value="PC-G850VS">PC-G850VS</option>
+            </select></label
+          >
+        </p>
+        <div class="buttons">
+          <button id="romForget">
+            <span lang="ja">保存した ROM を消す</span><span lang="en">Delete the saved ROM</span>
+          </button>
+          <button id="romClose" class="primary"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlgHelp">
+      <form method="dialog">
+        <h2><span lang="ja">使い方</span><span lang="en">Help</span></h2>
+        <p>
+          <label
+            >言語 / Language
+            <select id="langSelect">
+              <option value="ja">日本語</option>
+              <option value="en">English</option>
+            </select></label
+          >
+        </p>
+        <p>
+          <label
+            ><span lang="ja">画面のテーマ色</span><span lang="en">Colors</span>
+            <select id="themeSelect">
+              <option value="dark" data-en="Dark">黒</option>
+              <option value="light" data-en="Light">白</option>
+            </select></label
+          >
+        </p>
+        <p id="offlineReady" class="small" hidden>
+          <span lang="ja">オフラインでも使えます。</span><span lang="en">Works offline too.</span>
+        </p>
+        <h3><span lang="ja">キー</span><span lang="en">Keys</span></h3>
+        <p lang="ja">
+          画面のキーか、PC のキーボードで打ちます。画面の SHIFT
+          は、次のキーまで押したままになります。初めて起動すると「MEMORY CLEAR O.K.?」と聞かれるので、Y を押します。
+        </p>
+        <p lang="en">
+          Use the keys on the screen or the PC keyboard. SHIFT on the screen stays down until the next key. The first
+          time, the machine asks "MEMORY CLEAR O.K.?": press Y.
+        </p>
+        <table>
+          <tr>
+            <th><span lang="ja">PC のキー</span><span lang="en">PC key</span></th>
+            <th><span lang="ja">本体のキー</span><span lang="en">Key of the machine</span></th>
+          </tr>
+          <tr>
+            <td>Esc</td>
+            <td>ON / BREAK</td>
+          </tr>
+          <tr>
+            <td>F1, F2, F3 (Home)</td>
+            <td>BASIC, TEXT, CLS</td>
+          </tr>
+          <tr>
+            <td>F4, F5, F6, F7</td>
+            <td>2ndF, ANS, CONST, MDF</td>
+          </tr>
+          <tr>
+            <td>F8, F9</td>
+            <td><span lang="ja">カナ, CAPS</span><span lang="en">KANA, CAPS</span></td>
+          </tr>
+          <tr>
+            <td>Backspace, Delete, Insert</td>
+            <td>BS, DEL (SHIFT+INS), INS</td>
+          </tr>
+          <tr>
+            <td><span lang="ja">Ctrl＋V</span><span lang="en">Ctrl+V</span></td>
+            <td>
+              <span lang="ja">文字列をキー入力として送る</span><span lang="en">Types the text on the clipboard</span>
+            </td>
+          </tr>
+        </table>
+        <h3><span lang="ja">表示</span><span lang="en">View</span></h3>
+        <p class="small" lang="ja">
+          右上で、全体・2
+          段・画面だけ・ゲームを切り替えます。「画面だけ」は、画面のダブルクリック（ダブルタップ）で戻ります。
+        </p>
+        <p class="small" lang="ja">
+          「ゲーム」は、画面の下に十字キーと 4
+          つのボタンを出します。押すキーは「キーの割り当て」のコントローラーで変えられます。
+        </p>
+        <p class="small" lang="en">
+          The list at the top right switches the view. Double-click or double-tap the screen to leave the screen-only
+          view.
+        </p>
+        <p class="small" lang="en">
+          "Game" puts a D-pad and four buttons under the screen. Change their keys in the key bindings, under
+          Controller.
+        </p>
+        <p class="small" lang="ja">
+          <svg class="icon" aria-hidden="true"><use href="#iconAfterimage" /></svg>
+          で、液晶のドットが実機のようにゆっくり消える残像を使います。もう一度押すとやめます。
+        </p>
+        <p class="small" lang="en">
+          <svg class="icon" aria-hidden="true"><use href="#iconAfterimage" /></svg> makes the dots of the LCD fade
+          slowly, like on the real machine. Press it again to turn this off.
+        </p>
+        <p class="small" lang="ja">⛶ で全画面にします。iPhone では、ホーム画面にアイコンを作る手順を出します。</p>
+        <p class="small" lang="en">
+          ⛶ switches to full screen. On the iPhone it shows how to put an icon on the Home Screen.
+        </p>
+        <h3><span lang="ja">録画</span><span lang="en">Recording</span></h3>
+        <p class="small" lang="ja">赤い丸で始め、もう一度押すと止まります（1280×720、10 分まで）。</p>
+        <p class="small" lang="en">Press the red circle to start, and again to stop (1280×720, up to 10 minutes).</p>
+        <h3><span lang="ja">保存</span><span lang="en">Saving</span></h3>
+        <p class="small" lang="ja">RAM の中身は、ROM ごとに、このブラウザに自動で保存します。</p>
+        <p class="small" lang="en">The RAM is saved in this browser automatically, for each ROM.</p>
+        <p lang="ja">
+          詳しい説明は
+          <a href="https://github.com/g850web/g850web.github.io" target="_blank" rel="noopener">GitHub</a> にあります。
+        </p>
+        <p lang="en">
+          See
+          <a href="https://github.com/g850web/g850web.github.io/blob/main/README_en.md" target="_blank" rel="noopener"
+            >GitHub</a
+          >
+          for the full guide.
+        </p>
+        <div class="buttons">
+          <button id="btnFresh">
+            <span lang="ja">本体を初期化する</span><span lang="en">Erase RAM and start afresh</span>
+          </button>
+          <button id="helpClose" class="primary"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
