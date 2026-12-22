@@ -8,9 +8,9 @@ if ! command -v emcc >/dev/null 2>&1; then
 fi
 command -v emcc >/dev/null 2>&1 || { echo "emcc not found: install emsdk (https://emscripten.org)" >&2; exit 1; }
 
-exports='_malloc,_free,_g850_create,_g850_destroy,_g850_reset,_g850_run,_g850_clock,_g850_cycles,_g850_rom_banks,'
-exports+='_g850_key,_g850_release_keys,_g850_status,_g850_lcd_height,_g850_pixels,_g850_pixels_duty,_g850_pixels_scan,'
-exports+='_g850_symbols,_g850_audio,_g850_reg,_g850_dump,_g850_write,_g850_memory,_g850_state_size,_g850_save,_g850_load'
+exports='_malloc,_free,_g850_create,_g850_destroy,_g850_reset,_g850_run,_g850_cycles,'
+exports+='_g850_key,_g850_release_keys,_g850_pixels,_g850_pixels_duty,_g850_pixels_scan,'
+exports+='_g850_symbols,_g850_audio,_g850_dump,_g850_write,_g850_state_size,_g850_save,_g850_load'
 
 out="$here/docs"
 emcc -O3 -flto -c "$here/native/z80.c" -o /tmp/g850_z80.o

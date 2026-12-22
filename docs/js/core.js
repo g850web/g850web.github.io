@@ -7,15 +7,9 @@ export const CpuHz = 8000000;
 /** 液晶のドット数：横 144、縦 48。 */
 export const Width = 144,
   Height = 48;
-/** 内蔵 RAM の大きさ（0000h〜7FFFh）。 */
-export const RamSize = 0x8000;
-
-/** g850_reg の番号のうち、PC（native/g850.cpp の Machine::reg）。 */
-export const RegP = 8;
-
 /**
  * ROM が PC-G850 系のものか。16KB の頁を 17 枚以上並べたもの（先頭に 64 バイトの RAM 初期値が付いていてもよい）で、
- * PC-G813・PC-G815 の型番を含まないもの（Windows 版の Core.FamilyOfRom）。
+ * PC-G813・PC-G815 の型番を含まず、PC-E500 系の 384KB の ROM でないもの（Windows 版の Core.FamilyOfRom と IsE500Rom）。
  * @param {Uint8Array} rom ROM のファイルの中身。
  * @returns {boolean}
  */
@@ -23,6 +17,8 @@ export function isG850Rom(rom) {
   const extra = rom.length % 0x4000,
     banks = (rom.length - extra) / 0x4000;
   if ((extra !== 0 && extra !== 64) || banks <= 16 || banks > 64) return false;
+  // PC-E500S・E650 などの ROM（24 頁）。末尾の飛び先で見分ける。256KB のものは 16 頁なので、上で弾いている。
+  if (rom.length === 0x60000 && rom.at(-1) === 0x0f && rom.at(-4) === 0x0f) return false;
   return !contains(rom, "PC-G815") && !contains(rom, "PC-G813");
 }
 
@@ -93,13 +89,6 @@ export class Core {
     this.mod._free(this.audioBuf);
   }
   /**
-   * ROM の頁の数（PC-G850・G850S は 18、PC-G850V・G850VS は 22）。
-   * @returns {number}
-   */
-  get romBanks() {
-    return this.mod._g850_rom_banks(this.handle);
-  }
-  /**
    * cycles サイクル実行する。
    * 最後の命令の分だけ cycles より少し多く進むことがある（進んだ分は {@link Core#cycles} の差で分かる）。
    * @param {number} cycles 実行するサイクル数（整数に切り捨てる。0 以下なら何もしない）。
@@ -115,21 +104,6 @@ export class Core {
     return Number(this.mod._g850_cycles(this.handle));
   }
   /**
-   * CPU のレジスタの値を読む。
-   * @param {number} id レジスタの番号（native/g850.cpp の Machine::reg。8 は PC）。
-   * @returns {number} 符号なしの値。
-   */
-  reg(id) {
-    return this.mod._g850_reg(this.handle, id) >>> 0;
-  }
-  /**
-   * 1 電源 OFF。
-   * @returns {number} 上のビットの組み合わせ。
-   */
-  get status() {
-    return this.mod._g850_status(this.handle);
-  }
-  /**
    * 本体のキーを押す・離す（キー入力の待ち行列を通さずに、すぐ）。
    * @param {number} code キーコード（keyboard.js の Codes。g800 のキー番号）。
    * @param {boolean} down true で押す、false で離す。
@@ -141,12 +115,8 @@ export class Core {
   release() {
     this.mod._g850_release_keys(this.handle);
   }
-  /**
-   * RESET ボタンを押したのと同じにする（CPU をリセットし、ROM の起動処理から動かす）。RAM は残る。
-   * @param {boolean} [clear=false] true なら RAM を 0 で埋めてから起動する（ROM が作り直す）。
-   */
-  reset(clear = false) {
-    if (clear) this.writeMemory(new Uint8Array(RamSize));
+  /** RESET ボタンを押したのと同じにする（CPU をリセットし、ROM の起動処理から動かす）。RAM は残る。 */
+  reset() {
     this.mod._g850_reset(this.handle);
   }
   /**
@@ -254,13 +224,6 @@ export class Core {
     } finally {
       this.mod._free(ptr);
     }
-  }
-  /**
-   * RAM 32KB をまとめて書く。
-   * @param {Uint8Array} data RamSize バイト。
-   */
-  writeMemory(data) {
-    this.write(0, data);
   }
   /**
    * 状態をバイト列にする（CPU・ポート・液晶・RAM）。

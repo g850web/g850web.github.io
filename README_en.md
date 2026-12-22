@@ -15,7 +15,7 @@ On a phone, scan this QR code to open it.
 - **Runs your own ROM.** PC-G850, G850S, G850V and G850VS ROMs work. No ROM is included. The ROM you choose is stored only in that device's browser and is never sent anywhere.
 - **Four looks.** Independently of the ROM, choose the case colour and model name ([Case](#case)).
 - **Keeps the RAM.** Next time you open it, you carry on where you left off. It is saved separately for each ROM.
-- **Type BASIC programs by pasting.** Each line is sent after the machine has taken the one before.
+- **Type BASIC programs by pasting.** It is typed key by key, with the machine running fast meanwhile.
 - **Phone friendly.** Tap the keys on the screen. In portrait, the case is shown in two parts.
 - **Works offline.** Once opened, it runs without a connection.
 - **Screen-only view.** Switch it at the top right.
@@ -136,7 +136,8 @@ You can also pick one of two sets, then change single buttons:
 
 Press Ctrl+V (⌘V on a Mac) on the page to send text, such as a BASIC program, to the machine as key presses. For a BASIC program, switch to PRO with the BASIC key first.
 
-- A new line is sent as ENTER. After ENTER, the next line waits until the machine has taken the line.
+- A new line is sent as ENTER. Each key is held for a set time, and after ENTER there is a longer wait while the machine stores the line.
+- While sending, the machine runs 8 times as fast and the sound is off. Each character takes about 8 ms (about 35 seconds for a 100-line, 4,000-character program).
 - Letters are typed as the machine's CAPS setting says (upper- and lower-case letters press the same key).
 - A tab becomes four spaces. Characters the machine's keys cannot type (such as kana and kanji) are left out, and you are told how many.
 - Up to 4,096 characters go at once.
@@ -277,6 +278,7 @@ Tests run with Node.js (18 or later). Tests that use a ROM take your ROM file (w
 
 ```sh
 node tests/files.test.mjs
+node tests/rom.test.mjs
 node tests/afterimage.test.mjs
 node tests/boot.test.mjs ROMFILE
 ```

@@ -9,6 +9,10 @@ import { recordFrame } from "./recordwindow.js";
 import { updateTouchPad } from "./touchpad.js";
 import { drawnRatio, layout } from "./view.js";
 
+/** 貼り付けの続きが待っているとき（待ち行列にキーがこれより多いとき）に、本体を進める速さの倍率。 */
+const PasteSpeed = 8,
+  PasteQueue = 8;
+
 /** 前のフレームの時刻（ミリ秒）。まだ描いていなければ 0。 */
 let lastFrame = 0;
 
@@ -27,10 +31,12 @@ function frame(now) {
   updateTouchPad();
   if (app.booted && !app.paused && app.core) {
     try {
-      // 前のフレームから経った時間の分だけ進め、作られた音を鳴らす。
-      input.run(Math.round(CpuHz * dt * sound.pace));
+      // 前のフレームから経った時間の分だけ進め、作られた音を鳴らす。貼り付けの間は速く進め、音は捨てる
+      // （キーを押す長さは本体の時間で数えるので、ROM には同じに見える）。
+      const speed = input.queue.length > PasteQueue ? PasteSpeed : 1;
+      input.run(Math.round(CpuHz * dt * sound.pace * speed));
       const samples = app.core.audio();
-      if (sound.running) sound.push(samples);
+      if (sound.running && speed === 1) sound.push(samples);
     } catch (e) {
       notify(e.message, true);
     }

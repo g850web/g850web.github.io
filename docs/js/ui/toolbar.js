@@ -63,7 +63,7 @@ export async function openAfterimage() {
 export function resetPin() {
   if (!app.core) return;
   input.clear();
-  app.core.reset(false);
+  app.core.reset();
   sound.flush();
   resume();
   notify(tr("リセットしました（RAM は残ります）。", "Reset (RAM is kept)."));
