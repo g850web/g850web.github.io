@@ -217,7 +217,7 @@ export class Editor {
     }
     switch (key.key) {
       case "ENTER":
-        return this.enter();
+        return this.enter(input);
       case "BS":
         if (key.shift) this.remove();
         else if (this.pos > this.start) {
@@ -262,12 +262,15 @@ export class Editor {
     if (screen.x) screen.newline();
   }
   /** ENTER：行を返し、出力の位置を次の行にする。 */
-  enter() {
+  /** ENTER：打った行を返す。 @param {boolean} [input] INPUT の入力か。 */
+  enter(input = false) {
     const { screen } = this.m,
       { text } = this;
     this.moveTo(this.end);
     if (this.phase === "mark") {
-      this.moveTo(this.start);
+      // 何も打たずに ENTER：印（INPUT の「?」、プロンプトの「>」）を残して次の行へ。印のないプロンプトはその場（純正と同じ）
+      if (!input && this.end === this.start) this.moveTo(this.start);
+      else if (screen.x) screen.newline();
       return { text: "" };
     }
     if (screen.x || this.end === this.start) screen.newline();

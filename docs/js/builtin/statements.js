@@ -139,7 +139,10 @@ function* input(b) {
       b.pos = b.stmt;
       b.interrupt();
     }
-    if (got.trim() === "") continue;
+    if (got.trim() === "") {
+      b.skipStatement(); // 何も打たずに ENTER：残りの変数は聞かずに、文を終える（純正と同じ）
+      return;
+    }
     if (place.type === Type.String) b.vars.set(place, got);
     else b.vars.set(place, b.evaluateText(got));
   } while (expr.accept(Comma));
@@ -433,7 +436,7 @@ function cont(b) {
 // ---- プログラムの編集 --------------------------------------------------------------------------
 function new_(b) {
   b.program.clear();
-  b.vars.reset();
+  b.vars.clear(); // A〜Z と A$〜Z$ も消す（純正と同じ）
   b.resetRun();
 }
 function list(b) {

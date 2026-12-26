@@ -300,8 +300,40 @@ mode("RUN");
 input.paste("RUN\n");
 settle();
 check("INPUT の長い文字列を、一番下で折り返す", rows().slice(4, 6), ["ABCDEFGHIJKLMNOPQRSTUVWX", "YZ0123"]);
-tap("BREAK");
+tap("ON/BRK");
 tap("CLS");
+
+// 何も打たずに ENTER（どれも純正で見た画面）
+mode("RUN");
+type("\n");
+type("\n");
+check("プロンプトで ENTER：次の行に「>」", rows().slice(0, 3), [">", ">", ">"]);
+mode("PRO");
+type("NEW\n");
+type('10 INPUT "X";A,"Y";B\n');
+type("20 PRINT A;B\n");
+mode("RUN");
+input.paste("RUN\n");
+settle();
+type("\n");
+check("INPUT で ENTER：残りの変数は聞かない", rows().slice(0, 4), ["RUN", "X", "0.0.", ">"]);
+type("C=3\n");
+mode("PRO");
+type("NEW\n");
+mode("RUN");
+type("C\n");
+check("NEW で A〜Z も消える", rows()[1], "                      0.");
+
+// 大きな CIRCLE（描き終えるのに約 49 秒）も、ON/BRK で止まり、CONT は次の文から（純正で見た）
+mode("PRO");
+type("NEW\n");
+type("10 CIRCLE(72,24),2000:PRINT 7\n");
+mode("RUN");
+input.paste("RUN\n");
+sec(0.5);
+tap("ON/BRK");
+type("CONT\n");
+check("CIRCLE の途中で ON/BRK", rows().slice(0, 4), ["RUN", "BREAK IN 10", "CONT", "                      7."]);
 
 if (failed) process.exit(1);
 console.log("all ok");

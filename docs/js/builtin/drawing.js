@@ -17,6 +17,8 @@ const LineTime = 1.8,
 /** CIRCLE は、比率と角度によらず、半径だけで決まる。 */
 const CircleTime = 365,
   CircleStep = 24.5;
+/** CIRCLE の待ちの間、ON/BRK を見る間隔。 */
+const BreakCheck = ms(10);
 /** PAINT は、塗る範囲の点の数と段の数で決まる（模様によらない）。 */
 const PaintTime = 426,
   PaintDot = 0.424,
@@ -169,7 +171,14 @@ export function* circle(b) {
     });
   const a0 = Math.abs(start),
     a1 = Math.abs(end) <= a0 && !(a0 === 0 && Math.abs(end) === 0) ? Math.abs(end) + 360 : Math.abs(end),
-    { screen } = m;
+    { screen, keys } = m;
+  // 純正は時間をかけて点を求め、最後にまとめて描く。その間に ON/BRK を押すと、何も描かずに止まり、CONT は次の文から（実機で確かめた）
+  yield Math.max(1, Math.round(b.cost));
+  b.cost = 0;
+  for (let left = ms(CircleTime + CircleStep * radius); left > 0; left -= BreakCheck) {
+    if (b.running && keys.takeBreak()) b.interrupt();
+    yield Math.max(1, Math.round(Math.min(left, BreakCheck)));
+  }
   let count = 0;
   for (const [x, y] of ellipse(rx, ry, a0, a1)) {
     if (pattern & (0x8000 >> (count & 15))) screen.plot(center.x + x, center.y + y, mode);
@@ -177,7 +186,6 @@ export function* circle(b) {
   }
   if (start < 0) drawLine(screen, center.x, center.y, at(a0).x, at(a0).y, mode, Solid);
   if (end < 0) drawLine(screen, center.x, center.y, at(a1).x, at(a1).y, mode, Solid);
-  b.cost += ms(CircleTime + CircleStep * radius);
   yield* b.afterOutput();
 }
 /**
