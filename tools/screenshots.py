@@ -146,10 +146,14 @@ class Shot:
         context.add_init_script(self.script)
         self.page = context.new_page()
         self.page.goto(SITE + self.query)
-        # ROM がないので ROM の画面が開く。選ぶとページを読み直して起動する。
+        # 初めは ROM なしで動くので、ROM の画面を開いて選ぶ。選ぶとページを読み直して起動する。
+        self.page.wait_for_function("window.g850?.core?.cycles > 0", timeout=60000)
+        self.page.evaluate("document.querySelector('#btnRom').click()")
         self.page.wait_for_selector("#dlgRom[open]")
         self.page.set_input_files("#romFile", ROM)
-        self.page.wait_for_function("window.g850?.core?.cycles > 0", timeout=60000)
+        self.page.wait_for_function(
+            "window.g850?.core?.constructor.name === 'Core' && window.g850.core.cycles > 0", timeout=60000
+        )
         self.wait(2.5)  # MEMORY CLEAR O.K.? が出るまで
         if self.clear:
             self.key("y")

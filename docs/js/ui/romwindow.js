@@ -6,14 +6,28 @@ import * as store from "../store.js";
 import { $, onClick } from "./dom.js";
 import { Appearances, app, screen } from "./machine.js";
 import { saveState } from "./saving.js";
+import { params } from "./urlprogram.js";
 
 /**
- * 保存した ROM を読む。
- * @returns {Promise<{bytes: Uint8Array, name: string} | null>} ROM とファイルの名前。保存していなければ null。
+ * 使う ROM を用意する。保存した ROM があれば使う。ただし「ROM なしで始める」を選んだとき（romChoice が "builtin"）と、
+ * URL に rom=builtin があるときは、ROM を使わない内蔵の本体で動かす。
+ * @returns {Promise<{bytes: Uint8Array, name: string} | null>} ROM とファイルの名前。内蔵の本体なら null。
  */
 export async function loadRom() {
+  if (params.get("rom") === "builtin" || (await store.get("romChoice")) === "builtin") return null;
   const own = await store.get("ownRom");
   return own?.bytes ? { bytes: new Uint8Array(own.bytes), name: own.name } : null;
+}
+
+/** 選んだ ROM で開き直す。URL の rom= は取る（残すと内蔵の本体のままになる）。 */
+function restartWithRom() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has("rom")) {
+    location.reload();
+    return;
+  }
+  url.searchParams.delete("rom");
+  location.replace(url);
 }
 
 /**
@@ -26,15 +40,24 @@ export async function openAppearance() {
 }
 
 /** ROM の画面を出す。 */
-export function showRomWindow() {
+export async function showRomWindow() {
   $("romFile").value = $("romMsg").textContent = "";
+  const own = await store.get("ownRom");
   $("romNow").textContent = app.rom
     ? tr(
         `いまは ${app.rom.name}（${(app.rom.bytes.length >> 14) * 16}KB）で動いています。`,
         `Running on ${app.rom.name} (${(app.rom.bytes.length >> 14) * 16}KB) now.`,
       )
-    : tr("まだ ROM を選んでいません。", "No ROM is chosen yet.");
-  $("romForget").disabled = !app.rom;
+    : tr("いまは ROM なしで動いています。", "Running without a ROM now.");
+  $("romOwnName").textContent = own
+    ? tr(
+        `保存してある ROM：${own.name}（${own.bytes.byteLength / 1024}KB）`,
+        `Saved ROM: ${own.name} (${own.bytes.byteLength / 1024}KB)`,
+      )
+    : tr("まだ保存していません。", "No ROM is saved yet.");
+  $("romUseOwn").disabled = !own || !!app.rom;
+  $("romUseBuiltin").disabled = !app.rom;
+  $("romForget").disabled = !own;
   $("appearance").value = screen.model;
   $("dlgRom").showModal();
 }
@@ -60,7 +83,20 @@ $("romFile").addEventListener("change", async () => {
     );
     return;
   }
-  location.reload();
+  await store.set("romChoice", "own");
+  restartWithRom();
+});
+
+onClick("romUseOwn", async () => {
+  await saveState();
+  await store.set("romChoice", "own");
+  restartWithRom();
+});
+
+onClick("romUseBuiltin", async () => {
+  await saveState();
+  await store.set("romChoice", "builtin");
+  restartWithRom();
 });
 
 $("appearance").addEventListener("change", () => {
@@ -77,6 +113,7 @@ onClick("romForget", async () => {
     return;
   await saveState();
   await store.remove("ownRom");
+  await store.set("romChoice", "builtin");
   location.reload();
 });
 

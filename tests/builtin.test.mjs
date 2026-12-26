@@ -1,0 +1,221 @@
+// 内蔵の本体（ROM を使わない BuiltinCore）の BASIC・編集・機械語の呼び出し・状態の保存を Node で確かめる。
+// 期待する表示は、純正の ROM を同じエミュレータで動かして出たもの。使い方：node tests/builtin.test.mjs
+import createG850 from "../docs/g850core.js";
+import { CpuHz } from "../docs/js/core.js";
+import { KeyInput, Codes } from "../docs/js/keyboard.js";
+import { BuiltinCore } from "../docs/js/builtin/machine.js";
+import { R } from "../docs/js/builtin/cpu.js";
+
+let failed = false;
+/**
+ * 結果を 1 行出す。
+ * @param {string} what 確かめたこと。
+ * @param {any} got 出たもの。
+ * @param {any} want 出るはずのもの。
+ */
+function check(what, got, want) {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  console.log(ok ? "ok  " : "FAIL", what, ok ? "" : `\n     出た ${JSON.stringify(got)}\n     期待 ${JSON.stringify(want)}`);
+  failed ||= !ok;
+}
+
+const mod = await createG850();
+let core = new BuiltinCore(mod);
+const input = new KeyInput(() => core);
+const sec = s => input.run(Math.round(CpuHz * s));
+/** キーを送り終えるまで進め、少し待つ。BUSY が点いている間（PAINT などの時間）も待つ。 */
+const settle = () => {
+  while (!input.idle) sec(0.05);
+  sec(0.3);
+  for (let i = 0; i < 100 && core.symbols() & 0x8000; i++) sec(0.1);
+};
+/** 画面の 6 行（右の空白を除く）。 */
+const rows = () =>
+  [0, 1, 2, 3, 4, 5].map(r => String.fromCharCode(...core.screen.text.subarray(r * 24, r * 24 + 24)).trimEnd());
+/** 打って、終わるまで進める。 */
+const type = text => {
+  input.paste(text);
+  settle();
+};
+const tap = name => {
+  input.tap(Codes[name]);
+  settle();
+};
+/** RUN か PRO にする（画面を消してから）。 */
+const mode = which => {
+  tap("CLS");
+  const bit = which === "PRO" ? 2 : 1;
+  for (let i = 0; i < 3 && !(core.symbols() & bit); i++) tap("BASIC");
+  tap("CLS");
+};
+sec(1);
+
+// ---- 計算 ------------------------------------------------------------------------------------
+mode("RUN");
+type("7 MOD 4*2\n");
+check("* は MOD より先", rows().slice(0, 2), ["7 MOD 4*2", "                      7."]);
+tap("CLS");
+type("9 MOD 4\\2\n");
+check("¥ は MOD より先", rows()[1], "                      1.");
+tap("CLS");
+type("1+\n");
+check("エラーの表示", rows().slice(0, 2), ["1+", "ERROR 10"]);
+tap("LEFT");
+check("← でエラーの下に呼び戻す", rows()[2], "1+");
+tap("CLS");
+
+// ---- プログラム ------------------------------------------------------------------------------
+mode("PRO");
+type("NEW\n");
+for (const line of [
+  "10 FOR A=1 TO 3",
+  "20 IF A=2 THEN",
+  '30 PRINT "TWO";',
+  '40 IF A>0 THEN PRINT "P";',
+  "50 ELSE",
+  "60 IF A=3 THEN",
+  '70 PRINT "THREE";',
+  "80 ELSE",
+  '90 PRINT "ONE";',
+  "100 ENDIF",
+  "110 ENDIF",
+  "120 NEXT A",
+])
+  type(line + "\n");
+mode("RUN");
+type("RUN\n");
+check("IF...THEN...ELSE...ENDIF", rows().slice(0, 3), ["RUN", "ONETWOPTHREE", ">"]);
+
+// ---- PRO モードで直す ------------------------------------------------------------------------
+mode("PRO");
+type("NEW\n");
+type("10 PRINT 1\n");
+type("20 PRINT 2\n");
+tap("CLS");
+type("LIST\n");
+tap("RIGHT"); // 中身の初め（P）に来る
+for (let i = 0; i < 6; i++) tap("RIGHT");
+type("5");
+tap("ENTER");
+check("直す形と、ENTER の後", rows().slice(0, 2), ["10 PRINT 5", "20 PRINT 2"]);
+type("3");
+tap("ENTER");
+tap("CLS");
+type("LIST\n");
+check("次の行も直せる", rows().slice(0, 3), ["10:PRINT 5", "20:PRINT 2", "30:PRINT 2"]);
+
+// ---- 点と線 ----------------------------------------------------------------------------------
+mode("RUN");
+type("CLS\n");
+tap("CLS");
+type("PAINT(100,30),3\n");
+const p = core.pixels(),
+  dots = [];
+for (let x = 10; x < 18; x++) dots.push(p[20 * 144 + x]);
+check("PAINT の模様 3（x+y が 4 の倍数）", dots, [0, 0, 1, 0, 0, 0, 1, 0]);
+
+// ---- 機械語から ROM の入口を呼ぶ -------------------------------------------------------------
+// 6000h：LD HL,6020h  LD DE,0300h  LD B,5  CALL BFF1h  LD (6030h),HL  LD (6032h),DE  LD (6034h),BC  RET
+tap("CLS");
+type(
+  "POKE &H6000,&H21,&H20,&H60,&H11,0,3,6,5,&HCD,&HF1,&HBF,&H22,&H30,&H60,&HED,&H53,&H32,&H60,&HED,&H43,&H34,&H60,&HC9\n",
+);
+tap("CLS");
+type("POKE &H6020,72,69,76,76,79\n");
+tap("CLS");
+type("CALL &H6000\n");
+check("BFF1h の表示", rows()[3], "HELLO");
+check("BFF1h の戻り値（HL、DE、BC）", [...core.dump(0x6030, 6)], [0x24, 0x60, 4, 3, 0, 0]);
+
+// ---- 状態の保存 ------------------------------------------------------------------------------
+tap("CLS");
+type("A=12\n");
+const state = core.snapshot();
+core.dispose();
+core = new BuiltinCore(mod);
+check("状態を戻せる", core.restore(state), true);
+tap("CLS");
+type("A*2\n");
+check("戻した変数", rows()[1], "                     24.");
+
+// ---- 前に見つかった不具合 --------------------------------------------------------------------
+mode("RUN");
+type("PI*PI\n");
+check("PI*PI（キーワードの後ろの * をラベルにしない）", rows()[1], "             9.869604401");
+tap("CLS");
+type("RND 0<1\n");
+check("RND 0 は 0〜1 の数", rows()[1], "                     -1.");
+tap("CLS");
+type("Y=1/3\n");
+tap("CLS");
+type("(-8)^Y\n");
+check("負の数の、10 桁に丸めた 1/3 乗（実機は -2）", rows()[1], "                     -2.");
+tap("CLS");
+type("HTN -230\n");
+check("HTN -230 は ERROR 22（実機と同じ）", rows()[1], "ERROR 22");
+tap("CLS");
+type("CIRCLE(72,24),1,0,360,32744\n");
+check("CIRCLE の縦が座標の範囲を越えると ERROR 33", rows()[2], "ERROR 33");
+tap("CLS");
+const sp = core.reg(R.SP);
+for (let i = 0; i < 3; i++) {
+  type("CALL &H8004\n");
+  tap("CLS");
+}
+check("Stub の番地を CALL しても、スタックが減らない", core.reg(R.SP), sp);
+
+mode("PRO");
+type("NEW\n");
+type(`10 REM ${"A".repeat(150)}B\n`);
+const length = () => core.dump(core.basic.program.find(10) + 2, 1)[0];
+const before = length();
+tap("CLS");
+type("LIST\n");
+tap("RIGHT");
+tap("ENTER");
+check("画面に入りきらない長い行を直しても、後ろが残る", length(), before);
+tap("CLS");
+type("NEW\n");
+type('10 PRINT "ABCDEFGHIJKLM"\n');
+type("20 A=1\n");
+tap("CLS");
+type("LIST\n");
+for (let i = 0; i < 24; i++) tap("RIGHT");
+type("Z");
+tap("ENTER");
+tap("CLS");
+type("LIST\n");
+check("24 文字の行の終わりで打っても、次の行は変わらない", rows().slice(0, 3), ['10:PRINT "ABCDEFGHIJKLM"', "  Z", "20:A=1"]);
+type("NEW\n");
+for (const line of ["10 A=1:SWITCH A", '20 CASE 1,"X:Y":PRINT "ONE"', "30 ENDSWITCH", "40 END", "50 *AB:PRINT 2:END"]) type(line + "\n");
+mode("RUN");
+type("RUN\n");
+check("CASE の残りの値の、文字列の中の「:」", rows().slice(0, 2), ["RUN", "ONE"]);
+tap("CLS");
+type("RUN *AB\n");
+check("RUN *ラベル（実機と同じ）", rows().slice(0, 2), ["RUN *AB", "                      2."]);
+
+// 機械語がキーを待っている間に保存して戻しても、待ちから続く（BCFDh で読んだキーを 6100h に書く）
+tap("CLS");
+type("POKE &H6000,&HCD,&HFD,&HBC,&H32,0,&H61,&HC9\n");
+const keyWaitResult = restoreBetween => {
+  tap("CLS");
+  type("POKE &H6100,0\n");
+  tap("CLS");
+  input.paste("CALL &H6000\n");
+  settle();
+  if (restoreBetween) {
+    const saved = core.snapshot();
+    core.dispose();
+    core = new BuiltinCore(mod);
+    core.restore(saved);
+    sec(0.3);
+  }
+  tap("A");
+  return core.dump(0x6100, 1)[0];
+};
+const plain = keyWaitResult(false);
+check("キー待ちの機械語を、保存して戻しても続けられる", [plain !== 0, keyWaitResult(true)], [true, plain]);
+
+if (failed) process.exit(1);
+console.log("all ok");

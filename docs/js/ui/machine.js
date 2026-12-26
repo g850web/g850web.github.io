@@ -2,6 +2,7 @@
 // 動かしている本体と、それにつながる画面・キー・音。ページのどのファイルからも使う。
 import { Afterimage } from "../afterimage.js";
 import { Sound } from "../audio.js";
+import { BuiltinCore } from "../builtin/machine.js";
 import { Core } from "../core.js";
 import { KeyInput } from "../keyboard.js";
 import { keysG850 } from "../layout.js";
@@ -15,9 +16,9 @@ export const Appearances = ["PC-G850", "PC-G850S", "PC-G850V", "PC-G850VS"];
 export const app = {
   /** エミュレーションのコア（wasm）。 */
   mod: null,
-  /** @type {import("../core.js").Core | null} 本体（ROM がなければ null）。 */
+  /** @type {import("../core.js").Core | null} 本体（ROM がなければ、ROM を使わない内蔵の本体）。 */
   core: null,
-  /** @type {{bytes: Uint8Array, name: string} | null} 使っている ROM（romwindow.js の loadRom() の戻り値）。 */
+  /** @type {{bytes: Uint8Array, name: string} | null} 使っている ROM（romwindow.js の loadRom() の戻り値。内蔵の本体なら null）。 */
   rom: null,
   /** 起動が終わったか（それまでは、本体を動かさず、操作も受け付けない）。 */
   booted: false,
@@ -35,8 +36,8 @@ export const input = new KeyInput(
   (name, down) => screen.setPressed(name, down),
 );
 
-/** 使っている ROM で本体を作る（前の本体があれば捨てる）。RAM は空になる。ROM がなければ本体なし。 */
+/** 使っている ROM で本体を作る（前の本体があれば捨てる）。RAM は空になる。ROM がなければ内蔵の本体。 */
 export function newCore() {
   app.core?.dispose();
-  app.core = app.rom ? new Core(app.mod, app.rom.bytes) : null;
+  app.core = app.rom ? new Core(app.mod, app.rom.bytes) : new BuiltinCore(app.mod);
 }

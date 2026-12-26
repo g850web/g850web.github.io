@@ -83,7 +83,8 @@ def until(page, expression, seconds=20):
     raise AssertionError(f"{seconds} 秒待っても真にならない：{expression}")
 
 
-STARTED = "window.g850?.core?.cycles > 0"
+# 手持ちの ROM の本体で動いている（ROM なしの内蔵の本体 BuiltinCore ではない）
+STARTED = "window.g850?.core?.constructor.name === 'Core' && window.g850.core.cycles > 0"
 VERSION = "getComputedStyle(document.documentElement).getPropertyValue('--version').trim()"
 STATUS = "document.querySelector('#status').textContent"
 NOTICE = "!document.querySelector('#update').hidden"
@@ -118,13 +119,17 @@ def main(folder, play, rom):
 
     page = new_page()
 
-    # 初めて開く：ROM を選ぶと、ページを読み直して起動する
+    # 初めて開く：ROM なしで動き、オフラインの準備ができる
     page.goto(base)
+    until(page, "window.g850?.core?.cycles > 0")
+    until(page, "!document.querySelector('#offlineReady').hidden")
+    check(not page.evaluate(NOTICE), "初めて開いたときは、新しい版の知らせを出さない")
+    # ROM の画面を開いて ROM を選ぶ。ページを読み直して、その ROM で起動する（読み直したページは Service Worker が配る）
+    page.evaluate("document.querySelector('#btnRom').click()")
     until(page, "document.querySelector('#dlgRom').open")
     page.set_input_files("#romFile", rom)
     until(page, STARTED)
-    until(page, "!document.querySelector('#offlineReady').hidden && !!navigator.serviceWorker.controller")
-    check(not page.evaluate(NOTICE), "初めて開いたときは、新しい版の知らせを出さない")
+    until(page, "!!navigator.serviceWorker.controller")
 
     # オフライン
     site.stop()

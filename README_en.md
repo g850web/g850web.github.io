@@ -12,9 +12,10 @@ On a phone, scan this QR code to open it.
 
 ![PokeComG850Web drawing a sine graph in BASIC](images/en/main.png)
 
-- **Runs your own ROM.** PC-G850, G850S, G850V and G850VS ROMs work. No ROM is included. The ROM you choose is stored only in that device's browser and is never sent anywhere.
+- **Runs without a ROM.** BASIC and machine-code programs run ([What works without a ROM](#what-works-without-a-rom)). No program or font from the original ROM is used ([why](#why-no-original-rom-is-used)).
+- **Runs your own ROM too.** PC-G850, G850S, G850V and G850VS ROMs work. No ROM is included. The ROM you choose is stored only in that device's browser and is never sent anywhere.
 - **Four looks.** Independently of the ROM, choose the case colour and model name ([Case](#case)).
-- **Keeps the RAM.** Next time you open it, you carry on where you left off. It is saved separately for each ROM.
+- **Keeps the RAM.** Next time you open it, you carry on where you left off. It is saved separately for each ROM (and for no ROM).
 - **Type BASIC programs by pasting.** It is typed key by key, with the machine running fast meanwhile.
 - **Phone friendly.** Tap the keys on the screen. In portrait, the case is shown in two parts.
 - **Works offline.** Once opened, it runs without a connection.
@@ -38,15 +39,17 @@ On a phone, scan this QR code to open it.
 - [Using it offline](#using-it-offline)
 - [Language](#language)
 - [Using your own ROM](#using-your-own-rom)
+- [What works without a ROM](#what-works-without-a-rom)
+- [Why no original ROM is used](#why-no-original-rom-is-used)
 - [Saving, reset and erasing](#saving-reset-and-erasing)
 - [Not in this version](#not-in-this-version)
 - [Inside](#inside), [Build and tests](#build-and-tests), [License](#license)
 
 ## Getting started
 
-The first time, the ROM window appears. Choose your ROM file: the page reloads and starts with it ([Using your own ROM](#using-your-own-rom)). Sound starts after you first press the screen or a key (browsers do not allow sound before you do something).
+The first time, BASIC runs without a ROM (RUN mode, with a `>` prompt). To use your own ROM, choose it with the ROM button at the top ([Using your own ROM](#using-your-own-rom)). Sound starts after you first press the screen or a key (browsers do not allow sound before you do something).
 
-Use BASIC like this. The BASIC key is F1 on the PC keyboard.
+Use BASIC like this. The BASIC key is F1 on the PC keyboard. The pictures below were taken with a ROM. Without a ROM, the question in 1. does not appear and the machine starts in RUN mode.
 
 | | |
 |---|---|
@@ -55,7 +58,7 @@ Use BASIC like this. The BASIC key is F1 on the PC keyboard.
 
 Stop a running BASIC program with the ON (BREAK) key: Esc on the PC keyboard. For things BREAK does not stop, such as machine code, use ⟲ (reset) at the top ([Saving, reset and erasing](#saving-reset-and-erasing)).
 
-Press 2ndF and then BASIC for the assembler (ASMBL), or 2ndF and then TEXT (F2) for C (this is what the ROM does).
+Press 2ndF and then BASIC for the assembler (ASMBL), or 2ndF and then TEXT (F2) for C (this is what the ROM does; not available without a ROM).
 
 ## Buttons
 
@@ -228,7 +231,7 @@ Only the emulator's own words change. The legends on the machine and the text on
 
 ## Using your own ROM
 
-Press the ROM button (the chip) at the top and choose a file with "Choose a ROM": the machine restarts with it. The first time, this window opens by itself.
+Press the ROM button (the chip) at the top and choose a file with "Choose a ROM": the machine restarts with it.
 
 <img src="images/en/rom.png" alt="The ROM window" width="560">
 
@@ -236,17 +239,51 @@ Press the ROM button (the chip) at the top and choose a file with "Choose a ROM"
 - The file is the 16KB pages in order (18 pages for the PC-G850, 19 for the PC-G850S, 22 for the PC-G850V and G850VS). The 64-byte RAM image of g800 in front is also accepted. It is the same as for the Windows/Linux [PC-G850 emulator](https://github.com/litchi-gh/pc-g850_emulator_pockecom/blob/main/docs/manual/02_ROM.md).
 - PC-E200 series, PC-G813, G815 and other ROMs are not supported. Choosing one tells you so.
 - The ROM is stored in that device's browser and used from then on. It is never sent anywhere.
-- "Delete the saved ROM" removes it from the browser.
+- "Start without a ROM" and "Start with the saved ROM" switch between the two. "Delete the saved ROM" removes it from the browser and goes back to no ROM.
+- Add `?rom=builtin` to the URL to run without a ROM even when one is saved.
+
+## What works without a ROM
+
+BASIC and machine-code programs run. Instead of the machine's ROM, the emulator does the following itself.
+
+- **BASIC**: typing, editing (the PRO mode list and the edit form) and running programs, calculations, the screen, graphics (`PSET`, `LINE`, `CIRCLE`, `PAINT`, `GPRINT` and so on), sound (`BEEP`), and statements such as `IF...THEN...ELSE...ENDIF`, `SWITCH`, `REPEAT` and `WHILE`.
+- **Calls from machine code**: the published ROM entry points (showing characters, reading keys and so on). Write machine code with `POKE` and run it with `CALL`.
+
+The following do not work. For them, run [your own ROM](#using-your-own-rom).
+
+- The machine-code monitor, assembler, C, CASL, text editor and STAT mode
+- File statements (`SAVE`, `LOAD`, `BSAVE`, `OPEN` and so on), the printer and the 11-pin port
+- `AUTO`, and the all-reset (to clear the RAM, use "Erase RAM and start afresh" in "?")
+
+It does not behave exactly like the ROM.
+
+- Characters look different from the real machine (the font was drawn without the original one). Character positions, dots, lines, circles and `PAINT` patterns match dot for dot.
+- The last digit of a function's result may differ from the real machine.
+- BASIC statements and calls from machine code may take a different time. Games may run at a slightly different speed.
+- Machine code that calls an address inside the ROM directly, instead of a published entry point, or that reads the ROM, does not work.
+- With no monitor, there is no machine-code area (`USER`). What you write with `POKE` is not protected, so a growing BASIC program or its variables may overwrite it.
+
+The list of known differences is in [DIFFERENCES_en.md](DIFFERENCES_en.md).
+
+## Why no original ROM is used
+
+- BASIC and the ROM routines that machine code calls are merely simulated in JavaScript.
+- What the ROM does is written in JavaScript in `docs/js/builtin/`. The CPU runs only the machine code you write and a few short instructions that pass time.
+- No disassembly of the original ROM was looked at. The original ROM was run in the emulator only to compare the screen and the RAM.
+- The font was drawn without using the original one.
+- There is no program from the original ROM where the ROM sits. Only short instructions are placed there; the rest is pseudo-random numbers made by calculation.
+- Neither the repository nor any distributed file contains the original ROM, and the page never fetches one from anywhere. A ROM is used only when you choose your own.
+
+How it was made, what it was based on and what was kept the same as the original: [ORIGINALITY_en.md](ORIGINALITY_en.md).
 
 ## Saving, reset and erasing
 
 - **Saving**: the RAM is saved in the browser every 10 seconds and when you leave the page, and you carry on from there next time. It is saved separately for each ROM. With several tabs open, you carry on from the tab used last.
-- **Reset**: ⟲ at the top, or the RESET hole on the machine. The machine asks `MEMORY CLEAR O.K.? (Y/N)`: press N to keep the RAM, Y to clear it (as on the real machine).
-- **Erase**: "Erase RAM and start afresh" at the bottom of "?". Everything in RAM (BASIC programs and so on) is lost, and the machine asks `MEMORY CLEAR O.K.?` as on its first start.
+- **Reset**: ⟲ at the top, or the RESET hole on the machine. The machine asks `MEMORY CLEAR O.K.? (Y/N)`: press N to keep the RAM, Y to clear it (as on the real machine). Without a ROM it does not ask, and keeps the RAM.
+- **Erase**: "Erase RAM and start afresh" at the bottom of "?". Everything in RAM (BASIC programs and so on) is lost, and the machine asks `MEMORY CLEAR O.K.?` as on its first start (without a ROM it does not ask, and starts with empty RAM).
 
 ## Not in this version
 
-- It does not run without a ROM.
 - No loading or saving of program files (BAS, machine-code BIN or HEX and so on), no programs in the URL, no sharing. BASIC programs can be typed in by [pasting](#typing-in-programs).
 - The 11-pin port (SIO, printer, cassette) is not connected.
 - PC-E200 series, PC-G813, G815 and other ROMs are not supported.
@@ -261,7 +298,8 @@ The Windows/Linux [PC-G850 emulator](https://github.com/litchi-gh/pc-g850_emulat
 | `docs/g850core.js`, `docs/g850core.wasm` | The emulation core (built from `native/`) |
 | `docs/sw.js` | The Service Worker that keeps the files for offline use (its list is written by `tools/offline.mjs`) |
 | `docs/js/` | Screen, keys, controllers, sound, recording, saving and so on (what each file does: [SOURCE.md](SOURCE.md), in Japanese) |
-| `native/` | Source of the core (Z80 and the PC-G850 machine; the same as `src/native` of the Windows/Linux version) |
+| `docs/js/builtin/` | The machine used without a ROM (BASIC and the ROM entry points, done in JavaScript) |
+| `native/` | Source of the core (Z80 and the PC-G850 machine; the same as `src/native` of the Windows/Linux version, except the calls for the no-ROM machine, which only the web version has) |
 | `tests/` | Tests |
 | `tools/` | Core build, offline list, README pictures |
 | `images/` | Pictures for this README (taken with `tools/screenshots.py`) |
@@ -280,6 +318,7 @@ Tests run with Node.js (18 or later). Tests that use a ROM take your ROM file (w
 node tests/files.test.mjs
 node tests/rom.test.mjs
 node tests/afterimage.test.mjs
+node tests/builtin.test.mjs
 node tests/boot.test.mjs ROMFILE
 ```
 

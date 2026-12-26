@@ -12,7 +12,8 @@ from playwright.sync_api import sync_playwright
 
 # 見えないブラウザでは、どのタブにもフォーカスがあることになるので、代わりに切り替える
 FOCUS = "window.focused = true; document.hasFocus = () => window.focused;"
-READY = "window.g850?.core?.cycles > 1500000"
+# 手持ちの ROM の本体で動いている（ROM なしの内蔵の本体 BuiltinCore ではない）
+READY = "window.g850?.core?.constructor.name === 'Core' && window.g850.core.cycles > 1500000"
 ADDRESS = 0x4000  # 空の RAM（プログラムも変数もないあいだは、本体が使わない）
 
 
@@ -42,6 +43,8 @@ def main(play, rom):
         return page
 
     first = open_page()
+    until(first, "window.g850?.core?.cycles > 0")  # ROM なしで動き出す
+    first.evaluate("document.querySelector('#btnRom').click()")
     until(first, "document.querySelector('#dlgRom').open")
     first.set_input_files("#romFile", rom)  # ページを読み直して起動する
     until(first, READY)

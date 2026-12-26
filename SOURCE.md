@@ -7,7 +7,7 @@
 ## 動きの流れ
 
 1. `index.html` が `js/app.js` を読みます。
-2. `app.js` の `boot()` が、コア（`g850core.wasm`）と、保存した ROM を読み、本体を作り、前回の続きに戻します。ROM がなければ、ROM を選ぶ画面を出して待ちます（ROM を選ぶと、ページを読み直して起動します）。
+2. `app.js` の `boot()` が、コア（`g850core.wasm`）と、保存した ROM を読み、本体を作り、前回の続きに戻します。ROM がなければ（「ROM なしで始める」を選んだときも）、ROM を使わない内蔵の本体（`js/builtin/`）で動かします。
 3. `ui/mainloop.js` の `frame()` が、画面の更新のたびに次のことをします。
 
 ```mermaid
@@ -26,7 +26,7 @@ flowchart LR
 
 ## コア（`native/` と `core.js`）
 
-`native/` は、Windows・Linux 版の PC-G850 エミュレータの `src/native` と同じファイルです。Z80（`z80.c`）と、PC-G850 の本体（`g850.cpp`。ポート、液晶、キー、割り込み、タイマー、ブザー）と、C の呼び出し口（`api.cpp`）があります。`tools/build.sh` が Emscripten で `docs/g850core.js` と `docs/g850core.wasm` にします。
+`native/` は、Windows・Linux 版の PC-G850 エミュレータの `src/native` と同じファイルです。ただし、内蔵の本体のための呼び出し口（`web_api.cpp` と、`g850.h` の `io_in()`・`vram()`・`key_state()` など）は Web 版だけにあります。Z80（`z80.c`）と、PC-G850 の本体（`g850.cpp`。ポート、液晶、キー、割り込み、タイマー、ブザー）と、C の呼び出し口（`api.cpp`）があります。`tools/build.sh` が Emscripten で `docs/g850core.js` と `docs/g850core.wasm` にします。
 
 `core.js` の `Core` が、この呼び出し口を JavaScript から使う形にします。本体は 8MHz で数え、液晶は 144×48 ドット、RAM は 32KB（0000h〜7FFFh）です。状態の保存（`snapshot()`・`restore()`）は RAM と本体の中身をまとめたもので、`ui/saving.js` がブラウザに残します。
 
@@ -68,13 +68,51 @@ flowchart LR
 | `offline.js` | オフラインで使う準備と、新しい版の知らせ |
 | `helpwindow.js` | 使い方の画面、言語と画面のテーマ色の切り替え |
 
+## 内蔵の本体（`docs/js/builtin/`）
+
+ROM なしで動かすときの本体です。`BuiltinCore`（`machine.js`）は `Core` を受け継ぎ、ROM の代わりに `image.js` が作る 22 頁のイメージで起動します。8000h〜FFFFh のほとんどの番地はブレークポイントで、CPU がそこへ来ると止まり、JavaScript が働きをまねます。作り方と参考にしたものは [ORIGINALITY.md](ORIGINALITY.md)、ROM を使うときとの違いは [DIFFERENCES.md](DIFFERENCES.md) にあります。
+
+JavaScript の働きは generator（`function*`）で書き、時間（サイクル数）、キーを待つこと、機械語の呼び出しを `yield` で返します。`machine.js` がそれを受けて、CPU を進めるか止めるかを決めます。
+
+| ファイル | 中身 |
+|---|---|
+| `machine.js` | 本体（`BuiltinCore`）。止まった番地の振り分け、generator の枠、状態の保存 |
+| `image.js` | ROM のある所のイメージ（短い命令の並びと疑似乱数）、止める番地 |
+| `system.js` | 起動、RAM の初期値、割り込みの番地 |
+| `rom.js` | 機械語から呼べる ROM の入口（下の表） |
+| `basic.js` | BASIC の本体：プロンプト、入力した行の扱い、実行、エラー |
+| `statements.js` | BASIC の文 |
+| `expr.js` | 式と関数 |
+| `num.js`・`math.js` | 数の形（BCD、内部 12 桁）、四則と関数 |
+| `tokenizer.js`・`tables.js` | 中間コードへの変換と `LIST` の形、キーワードと略語の表 |
+| `program.js`・`vars.js` | プログラムの区画、変数 |
+| `editor.js`・`listview.js` | 行の入力とカーソル、PRO モードの一覧と直す形 |
+| `drawing.js`・`using.js` | 点と線と円と `PAINT`、`USING` の書式 |
+| `screen.js`・`font.js`・`keys.js` | 液晶への文字の出力と表示シンボル、字形、キー |
+| `errors.js`・`cpu.js`・`bytes.js` | エラーの番号、レジスタの番号と時間、バイトの読み書き |
+
+機械語から呼べる入口（番地とレジスタの使い方は、ver0「PC-G800 系 IOCS」のもの）：
+
+| 番地 | 働き |
+|---|---|
+| BE62h・BE5Fh | 1 文字表示（A 文字、D 行、E 桁） |
+| BFF1h | 文字列表示（B 文字数、DE 位置、HL 文字列）。下の端では画面を送り、C に送った行の数を返す |
+| BFEEh | 同じ文字を B 個表示。下の端でやめ、B に残りの数を返す |
+| BFD0h | 点の並びを表示（B バイト数、D 行、HL 点の並び。左の端は E × 6 の下 8 ビット） |
+| BFEBh | 画面を 1 行送る |
+| BE65h | DE の位置から画面の終わりまでを、1 行下へずらす |
+| BE53h・BCFDh | キーを読む（待たない・待つ）。A にキーの番号 |
+| BE56h | キーの番号を文字にする |
+| BD09h・BD0Fh | 16 進 2 桁・4 桁の入力 |
+| C110h | 電源を切る |
+
 ## 直すときの決まり
 
 - 画面に出す文は、日本語と英語の両方を書きます。JavaScript では `tr("日本語", "English")`、`index.html` では `lang="ja"` と `lang="en"` の要素です。
 - 色は `css/style.css` の初めにある変数を使います。黒と白の 2 組があるので、両方で見え方を確かめます。
 - 関数には、すること、引数、戻り値、出す例外を JSDoc で書きます。
 - `docs/js/` のファイルは、`ui/` のファイルを使いません（`app.js` だけは例外）。
-- `native/` は Windows・Linux 版と同じに保ちます。直すときは Windows・Linux 版で直してから写し、`tools/build.sh` でビルドし直します。
+- `native/` は Windows・Linux 版と同じに保ちます（内蔵の本体のための Web 版だけの部分を除く）。直すときは Windows・Linux 版で直してから写し、`tools/build.sh` でビルドし直します。
 - `docs/` の中を変えたら、`node tools/offline.mjs` で、オフラインで使うファイルの一覧（`docs/sw.js`）を作り直します。忘れると、前に開いた人に新しい版が届きません。`node tests/files.test.mjs` で確かめられます。
 - `.js` のファイルを足したり消したりしたら、`index.html` の `modulepreload` の一覧も直します。`node tests/files.test.mjs` で、この 2 つの決まりと、import が輪になっていないことを確かめられます。
 - `index.html` の CSP は、`<script>` の中身を sha256 の値で許しています。中身を変えたら値も直します（違っていれば `node tests/files.test.mjs` が正しい値を出します）。`index.html` に `style=` と `onclick=` などは書きません。

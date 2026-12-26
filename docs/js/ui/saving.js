@@ -64,10 +64,10 @@ function announce() {
 // ---- 本体の状態 --------------------------------------------------------------------------------
 /**
  * 状態を保存する名前（ROM の名札で分ける）。app.rom ができてから呼ぶ。
- * @returns {string} "state:<romTag>"。
+ * @returns {string} "state:<romTag>"。内蔵の本体なら "state:builtin"。
  */
 function stateKey() {
-  return `state:${store.romTag(app.rom.bytes)}`;
+  return `state:${app.rom ? store.romTag(app.rom.bytes) : "builtin"}`;
 }
 
 /**

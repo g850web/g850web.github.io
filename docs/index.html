@@ -51,6 +51,29 @@
     <link rel="modulepreload" href="js/afterimage.js" />
     <link rel="modulepreload" href="js/audio.js" />
     <link rel="modulepreload" href="js/bindings.js" />
+    <link rel="modulepreload" href="js/builtin/basic.js" />
+    <link rel="modulepreload" href="js/builtin/bytes.js" />
+    <link rel="modulepreload" href="js/builtin/cpu.js" />
+    <link rel="modulepreload" href="js/builtin/drawing.js" />
+    <link rel="modulepreload" href="js/builtin/editor.js" />
+    <link rel="modulepreload" href="js/builtin/errors.js" />
+    <link rel="modulepreload" href="js/builtin/expr.js" />
+    <link rel="modulepreload" href="js/builtin/font.js" />
+    <link rel="modulepreload" href="js/builtin/image.js" />
+    <link rel="modulepreload" href="js/builtin/keys.js" />
+    <link rel="modulepreload" href="js/builtin/listview.js" />
+    <link rel="modulepreload" href="js/builtin/machine.js" />
+    <link rel="modulepreload" href="js/builtin/math.js" />
+    <link rel="modulepreload" href="js/builtin/num.js" />
+    <link rel="modulepreload" href="js/builtin/program.js" />
+    <link rel="modulepreload" href="js/builtin/rom.js" />
+    <link rel="modulepreload" href="js/builtin/screen.js" />
+    <link rel="modulepreload" href="js/builtin/statements.js" />
+    <link rel="modulepreload" href="js/builtin/system.js" />
+    <link rel="modulepreload" href="js/builtin/tables.js" />
+    <link rel="modulepreload" href="js/builtin/tokenizer.js" />
+    <link rel="modulepreload" href="js/builtin/using.js" />
+    <link rel="modulepreload" href="js/builtin/vars.js" />
     <link rel="modulepreload" href="js/casedraw.js" />
     <link rel="modulepreload" href="js/core.js" />
     <link rel="modulepreload" href="js/gamepad.js" />
@@ -285,12 +308,14 @@
     <dialog id="dlgRom">
       <form method="dialog">
         <h2>ROM</h2>
+        <p lang="ja">ROM がなくても、BASIC や機械語のプログラムが動きます。</p>
+        <p lang="en">BASIC and machine-code programs run without a ROM.</p>
         <p lang="ja">
-          手持ちの PC-G850 系（PC-G850・G850S・G850V・G850VS）の ROM を選んでください。選んだ ROM
+          手持ちの PC-G850 系（PC-G850・G850S・G850V・G850VS）の ROM も使えます。選んだ ROM
           は<b>この端末のブラウザの中だけ</b>に保存し、どこにも送りません。
         </p>
         <p lang="en">
-          Choose your own ROM of the PC-G850 series (PC-G850, G850S, G850V, G850VS). It is kept
+          You can also use your own ROM of the PC-G850 series (PC-G850, G850S, G850V, G850VS). It is kept
           <b>only in the browser on this device</b> and is never sent anywhere.
         </p>
         <p class="small" lang="ja">
@@ -308,6 +333,7 @@
           /></label>
         </p>
         <p id="romNow" class="small"></p>
+        <p id="romOwnName" class="small"></p>
         <p id="romMsg" class="small error"></p>
         <p>
           <label
@@ -323,6 +349,12 @@
         <div class="buttons">
           <button id="romForget">
             <span lang="ja">保存した ROM を消す</span><span lang="en">Delete the saved ROM</span>
+          </button>
+          <button id="romUseBuiltin">
+            <span lang="ja">ROM なしで始める</span><span lang="en">Start without a ROM</span>
+          </button>
+          <button id="romUseOwn">
+            <span lang="ja">保存した ROM で始める</span><span lang="en">Start with the saved ROM</span>
           </button>
           <button id="romClose" class="primary"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
         </div>

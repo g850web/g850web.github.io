@@ -10,7 +10,7 @@ import { startLoop } from "./ui/mainloop.js";
 import { hideMessage, notify } from "./ui/message.js";
 import { startOffline } from "./ui/offline.js";
 import { updateRecordButton } from "./ui/recordwindow.js";
-import { loadRom, openAppearance, showRomWindow } from "./ui/romwindow.js";
+import { loadRom, openAppearance } from "./ui/romwindow.js";
 import { openSaved, startSaving } from "./ui/saving.js";
 import { openAfterimage } from "./ui/toolbar.js";
 import { layout, openView } from "./ui/view.js";
@@ -18,7 +18,7 @@ import { openSound } from "./ui/volume.js";
 import { tr } from "./lang.js";
 
 /**
- * 起動する：コア（wasm）と保存した ROM を読んで本体を作り、保存した状態から続ける。ROM がなければ、ROM の画面を出す。
+ * 起動する：コア（wasm）と保存した ROM を読んで本体を作り、保存した状態から続ける。ROM がなければ内蔵の本体で動かす。
  * @returns {Promise<void>}
  * @throws {Error} コアや ROM を読み込めない、本体を作れないとき（呼ぶ側が知らせる）。
  */
@@ -33,10 +33,6 @@ async function boot() {
   await openSaved(false);
   app.booted = true;
   await startSaving();
-  if (!app.core) {
-    notify(tr("ROM を選んでください。", "Choose a ROM."));
-    showRomWindow();
-  }
 }
 
 (async () => {

@@ -100,6 +100,22 @@ public:
     Sio &sio() { return sio_; }
     int rom_bank() const { return rom_bank_; }
 
+    // Web 版の内蔵の本体（ROM を使わない本体。docs/js/builtin/）が使う。働きは JavaScript がまねるので、
+    // ポートと表示 RAM とキーを直接読み書きする
+    int io_in(int a) { return inport(a & 0xff); }
+    void io_out(int a, int v) { outport(a & 0xff, v & 0xff); }
+    uint8_t *vram() { return vram_; }
+    /// キーの行列（10 行）と、BREAK（ON）・SHIFT（どちらも押していれば 1）を out に 12 バイト書く。
+    void key_state(uint8_t *out) const {
+        for (int i = 0; i < 10; i++) out[i] = uint8_t(key_matrix_[i]);
+        out[10] = key_break_ ? 1 : 0;
+        out[11] = key_shift_ ? 1 : 0;
+    }
+    /// 電源を切る（ON キーで boot() から入る）。
+    void power_off() { z_.halted = true; z_.iff1 = z_.iff2 = false; }
+    /// 割り込みを許すか（EI・DI と同じ）。
+    void set_iff(bool on) { z_.iff1 = z_.iff2 = on; }
+
     // 状態（CPU・ポート・液晶）。RAM は別。init のあとに読む。機種・ROM・形が違えば false（何も変えない）
     size_t state_size() const;
     // timeless なら、時間とともに進むだけの欄（サイクル数、タイマーの端数）を 0 にする（変わったかを比べる用。読み込みには使わない）
