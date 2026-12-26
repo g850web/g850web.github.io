@@ -132,7 +132,6 @@ function* input(b) {
     const place = expr.variable(true);
     yield Math.max(1, Math.round(b.cost));
     b.cost = 0;
-    if (m.screen.x) m.screen.newline();
     b.busy(false); // 入力を待つ間は BUSY を消す（純正と同じ）
     const got = yield* editor.input(prompt ?? "?", keep && prompt !== null);
     b.busy(true);

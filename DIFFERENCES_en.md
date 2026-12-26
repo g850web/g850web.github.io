@@ -18,6 +18,11 @@ When you need the real machine's behaviour, run it with [your own ROM](README_en
 
 With no machine-code monitor, `USER` cannot reserve a machine-code area. Write the code with `POKE` and call it with `CALL`. You can use the free space between the BASIC program and the variables, but it is not protected: it can be overwritten when the program or the variables grow.
 
+## After reloading the page
+
+- A running BASIC program stops and you are back at the prompt. `CONT` continues from the statement where it stopped (if it was waiting in `INPUT`, it asks again). With a ROM, it simply carries on.
+- Machine code keeps running. But if a BASIC program called it with `CALL`, returning from the machine code goes back to the prompt, not to the rest of the BASIC program.
+
 ## Calculation
 
 - It calculates with the same number of digits as the real machine (12 inside, 10 shown) and truncates and rounds the same way. All the calculations compared (overflow, cancellation, rounding, functions) gave the same answers.

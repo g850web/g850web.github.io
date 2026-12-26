@@ -180,7 +180,7 @@ type('10 PRINT "ABCDEFGHIJKLM"\n');
 type("20 A=1\n");
 tap("CLS");
 type("LIST\n");
-for (let i = 0; i < 24; i++) tap("RIGHT");
+for (let i = 0; i < 22; i++) tap("RIGHT"); // → 1 回で直す形（行番号の後ろ）に入り、21 回で行の終わり
 type("Z");
 tap("ENTER");
 tap("CLS");
@@ -216,6 +216,92 @@ const keyWaitResult = restoreBetween => {
 };
 const plain = keyWaitResult(false);
 check("キー待ちの機械語を、保存して戻しても続けられる", [plain !== 0, keyWaitResult(true)], [true, plain]);
+
+/** 今の状態を保存して、新しい本体に戻す（ページを読み込み直したのと同じ）。 */
+const reload = () => {
+  const saved = core.snapshot();
+  core.dispose();
+  core = new BuiltinCore(mod);
+  const ok = core.restore(saved);
+  sec(0.3);
+  return ok;
+};
+// ROM の入口（BE62h）を呼び続ける機械語は、保存して戻しても動き続ける（6100h を数え上げる）
+tap("CLS");
+type("POKE &H6000,&H3E,&H41,&H11,0,0,&HCD,&H62,&HBE,&H21,0,&H61,&H34,&H18,&HF2\n");
+tap("CLS");
+input.paste("CALL &H6000\n");
+settle();
+let resumed = 0;
+for (let i = 0; i < 20; i++) {
+  reload();
+  const a = core.dump(0x6100, 1)[0];
+  sec(0.05);
+  if (core.dump(0x6100, 1)[0] !== a) resumed++;
+}
+check("ROM の入口を呼ぶ機械語は、保存して戻しても続く", resumed, 20);
+core.dispose();
+core = new BuiltinCore(mod);
+sec(1);
+
+check("壊れた保存データは断る", [core.restore(new Uint8Array([0x47, 0x38, 0x4a, 0x53])), core.restore(new Uint8Array([...new TextEncoder().encode('{"version":1}'), 13, 0, 0, 0, ...new TextEncoder().encode("G8JS")]))], [false, false]);
+
+mode("PRO");
+type("NEW\n");
+type('10 PRINT "HELLO\n');
+tap("CLS");
+type("LIST\n");
+for (let i = 0; i < 13; i++) tap("RIGHT");
+type(" WORLD");
+tap("RIGHT"); // 行の終わりからは、次の段の左端へ（行は入れない）
+check("行の終わりで →：次の段へ", core.basic.view.cursor && [core.basic.view.cursor.row, core.basic.view.cursor.col], [1, 0]);
+tap("UP");
+tap("ENTER");
+tap("CLS");
+type("LIST\n");
+check("直すとき、行の終わりに打った空白が残る", rows()[0], '10:PRINT "HELLO WORLD');
+// 直している途中で、ほかのタブの状態に切り替わっても、直していた行で上書きしない
+const other = core.snapshot();
+tap("CLS");
+type("LIST\n");
+tap("RIGHT");
+type("Z");
+core.restore(other);
+sec(0.3);
+tap("ENTER");
+tap("CLS");
+type("LIST\n");
+check("ほかのタブの状態に切り替えたあと、古い行で上書きしない", rows()[0], '10:PRINT "HELLO WORLD');
+
+// 動いているプログラムを保存して戻すと、CONT で今の文から続く
+type("NEW\n");
+type("10 FOR I=1 TO 3\n");
+type('20 INPUT "N";A\n');
+type("30 PRINT A*I;\n");
+type("40 NEXT I\n");
+mode("RUN");
+input.paste("RUN\n");
+settle();
+type("5\n");
+check("INPUT は今の位置に出す（保存の前。純正と同じ）", rows().slice(0, 3), ["RUN", "N5", "5.N"]);
+reload();
+tap("CLS");
+type("CONT\n");
+type("6\n");
+type("7\n");
+check("戻したあと CONT で、INPUT から続く（FOR の枠も残る）", rows().slice(0, 4), ["CONT", "N6", "12.N7", "21."]);
+
+// INPUT の文字列が一番下の行に入りきらなければ、画面を送る（純正と同じ）
+mode("PRO");
+type("NEW\n");
+type("10 FOR I=1 TO 5:PRINT I:NEXT I\n");
+type('20 INPUT "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123",A\n');
+mode("RUN");
+input.paste("RUN\n");
+settle();
+check("INPUT の長い文字列を、一番下で折り返す", rows().slice(4, 6), ["ABCDEFGHIJKLMNOPQRSTUVWX", "YZ0123"]);
+tap("BREAK");
+tap("CLS");
 
 if (failed) process.exit(1);
 console.log("all ok");

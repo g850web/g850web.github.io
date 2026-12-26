@@ -308,6 +308,7 @@ export class BuiltinCore extends Core {
   }
   /** @override */
   restore(data) {
+    if (data.length < 8) return false;
     const mark = new TextDecoder().decode(data.slice(-4));
     if (mark !== StateMark) return false;
     const length = new DataView(data.buffer, data.byteOffset).getUint32(data.length - 8, true),
@@ -319,7 +320,9 @@ export class BuiltinCore extends Core {
     } catch {
       return false;
     }
-    if (state.version !== StateVersion || !super.restore(data.slice(0, start))) return false;
+    // 欠けたものは、本体を変える前に断る（途中まで戻して止まらないように）
+    if (state?.version !== StateVersion || !Array.isArray(state.text) || !state.keys || !state.basic?.vars) return false;
+    if (!super.restore(data.slice(0, start))) return false;
     this.heap = this.mod.HEAPU8;
     this.screen.text.set(state.text);
     this.keys.restore(state.keys);
@@ -328,8 +331,10 @@ export class BuiltinCore extends Core {
     // ROM の入口で待っていたなら、入口から入り直す（戻り番地はスタックにあるので、済めば機械語へ戻る）
     this.frames = [];
     if (!this.off) {
+      // ROM の入口・RET・割り込みの番地なら、そのまま続く。枠のいる Stub の番地だけ、プロンプトから始める
+      const p = this.reg(R.PC);
       if (state.entry != null) this.set(R.PC, state.entry);
-      else if (this.reg(R.PC) >= 0x8000) this.restart();
+      else if (p >= Stub.Work && p < WaitEnd) this.restart();
     }
     return true;
   }

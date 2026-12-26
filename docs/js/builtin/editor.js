@@ -151,12 +151,19 @@ export class Editor {
   }
 
   // ---- 行を 1 つ読む ---------------------------------------------------------------------------
-  /** 今の行の左端に印を出して、初めのキーを待つことにする。 @param {string} text */
-  mark(text) {
+  /**
+   * 今の行の左端に印を出して、初めのキーを待つことにする。
+   * @param {string} text @param {boolean} [here] 行の途中でも、今の位置に出す（INPUT。純正と同じ）。
+   */
+  mark(text, here = false) {
     const { screen } = this.m;
-    if (screen.x) screen.newline();
+    if (screen.x && !here) screen.newline();
     screen.settle();
-    this.start = this.here;
+    // 印が画面の下に入りきらなければ、入りきるまで送る（純正と同じ）
+    let start = this.here;
+    for (; start + text.length > Cells && start >= Columns; start -= Columns) screen.scrollUp();
+    this.moveTo(start);
+    this.start = start;
     for (let i = 0; i < text.length; i++) this.cell(this.start + i, text.charCodeAt(i));
     this.end = this.start + text.length;
     this.pos = Cells;
@@ -193,12 +200,9 @@ export class Editor {
     if (keep) {
       this.m.screen.print(prompt);
       this.open();
-    } else this.mark(prompt);
-    for (;;) {
-      const got = yield* this.read({ input: true });
-      if ("text" in got) return got.text;
-      if (got.key === "BREAK") return null;
-    }
+    } else this.mark(prompt, true);
+    const got = yield* this.read({ input: true }); // INPUT では、打った行か BREAK だけが返る
+    return "text" in got ? got.text : null;
   }
   /** キーの働き。 @returns {Result | null} 入力を終えるなら結果。 */
   dispatch(key, { input = false } = {}) {

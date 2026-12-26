@@ -17,24 +17,24 @@ const Files = {
   "js/audio-worklet.js": "sha256-xM9h7ZhEytfDhZew9RNFzKgG46hWa+WchKjb8ABZnzo=",
   "js/audio.js": "sha256-D+Z8wCXV3htdSPBWtgX5gls2dj9mYSFWFNuznr0K0RM=",
   "js/bindings.js": "sha256-ocEQpGhpDstSm9tgnDW/ts1kqU6hRR1qH5TNokNbcEg=",
-  "js/builtin/basic.js": "sha256-varK4/3DRw2Q4oyl98wCLpGbNCAozhSd38/uJy1Iv1Y=",
+  "js/builtin/basic.js": "sha256-Uf4Cu+c3ohgmd2rwRovPkwTcnD3SNCzbY/1us2lromU=",
   "js/builtin/bytes.js": "sha256-LE/Hy51GZFt2Y+LkwtRYIktu615H/0DQ2tidGEuDV2Q=",
   "js/builtin/cpu.js": "sha256-XzT7vQevvu6jOrY9tvsLtbL7NROqVK7vDwStW+SYJL0=",
   "js/builtin/drawing.js": "sha256-2inJAzkkqD89TCZRKtVBViATRFaJgfDc6yXT7/9Govc=",
-  "js/builtin/editor.js": "sha256-j4DKCax0wteNPxiYRemm2xyB8zH6D2RaYqWcgtQtdWU=",
+  "js/builtin/editor.js": "sha256-sUPSGPrPAGQGN0g8kHI28GY8zvAxD5viiQT+YZykvMk=",
   "js/builtin/errors.js": "sha256-5R11XZROiHJIeA4NJJpTS/KCl+8bZusYhxX9QlSAqDc=",
   "js/builtin/expr.js": "sha256-jMx/TzM8Cg9FcXWQbQ50jgFwje400lD4hHG8EreLcq8=",
   "js/builtin/font.js": "sha256-aRj70ZTzWohZ/eFWFtjzScOb0lF3oxOd0etQCVejLcA=",
   "js/builtin/image.js": "sha256-MPnTOmXWoqEutt8JBZ4AZgMRHHLOdpVZ7pz7+OE5gE8=",
   "js/builtin/keys.js": "sha256-LhXxXeTuRHGg3DM9j9OdgT8CnZHUhvQM/fwP4b9QYuU=",
-  "js/builtin/listview.js": "sha256-KGPDV3Zhvue5tSQ2XWJa6NMfve10iZ1/z0VDvR6bGFQ=",
-  "js/builtin/machine.js": "sha256-7oEGOJ6o/mWCXwLOSVT/rAGJ2dP7A1YPPsagbfCSBXw=",
+  "js/builtin/listview.js": "sha256-Wz3sMiUhhXcXb+0Tn8oy8/N1xk86EiWAIYfy+3uEfa4=",
+  "js/builtin/machine.js": "sha256-dAA6oecen2+qZ4O+ylq8OYRoNTOIu4AGnFZsFqJhlLY=",
   "js/builtin/math.js": "sha256-L4I3UcgbQwpvQQ89fKGTE2cvl+lT65dsIUqtezrVrNg=",
   "js/builtin/num.js": "sha256-6V1v3upWZNIkWs6UqjNAtdp6zmsTn2lq3uKG4qXaObs=",
   "js/builtin/program.js": "sha256-gSq6/yRX4s8ZMQqMdbWn5UN1XDB98iNSMIybfJeVVVI=",
   "js/builtin/rom.js": "sha256-cGbtvSso0XP8g/HuuI8GyIUVFoCRYiV/rITsZvyU3uw=",
   "js/builtin/screen.js": "sha256-Ey9wzjTK6uqDpec5qL+UNU1hZkCI/eeG27vWxuSOJH8=",
-  "js/builtin/statements.js": "sha256-LzR1Wo1bzfilAgV6gf25hF5Od2A4ZcjIlngThdQ0H0s=",
+  "js/builtin/statements.js": "sha256-yrYceq+cEqmSexj7PofFFBtmn5lltPGgotlsBirGQMQ=",
   "js/builtin/system.js": "sha256-LyqtNl7SeN01+ZWFjzwzVHthksKJ+ySZKNMFOIy25BM=",
   "js/builtin/tables.js": "sha256-LQbOBr7Ghk+3NenD3vQwexh9Y5aaiHEyNbTFDFjsaSI=",
   "js/builtin/tokenizer.js": "sha256-4eSGiD4HjHXVg9ozqwu/ykhC/FSYqB8vuODnoNcww/8=",
@@ -70,7 +70,7 @@ const Files = {
   "manifest.webmanifest": "sha256-0O2fNmhFIqfB+ij42KGfemFSRop+I8n0HcUtzx18Fhg=",
   "manifest_en.webmanifest": "sha256-tBNqORBPbfvNCsJRONONFcEKGIvJWYJzE2oklr8+e38=",
 };
-const Version = "65bf10200f98";
+const Version = "0741b77fd72d";
 // ---- ここまで ----
 
 /** この版のファイルを入れる所。同じサイト（origin）にほかのページがあっても混ざらないように、場所も名前に入れる。 */

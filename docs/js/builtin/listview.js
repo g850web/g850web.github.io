@@ -143,9 +143,9 @@ export class ListView {
   placeAt(row) {
     return this.places.find(p => row >= p.row && row < p.row + p.rows) ?? null;
   }
-  /** 行の文字（終わりの空白を除く）。画面に出ていない続きも含む。 @param {Place} p */
+  /** 行の文字（画面に出ていない続きも含む）。終わりの空白も残す（打った空白が消えないように。純正と同じ）。 @param {Place} p */
   textOf(p) {
-    return p.text.replace(/ +$/, "");
+    return p.text;
   }
   /** 行の i 文字目の、画面のマス（段 × 24 + 桁）。 */
   cellOf(p, i) {
@@ -236,7 +236,9 @@ export class ListView {
           this.moveCursor(p, Math.max(0, i - 1));
           break;
         case "RIGHT":
-          this.moveCursor(p, Math.min(text.length, i + 1));
+          // 行の終わりからは、次の段の左端へ（純正と同じ。行は入れない）
+          if (i < text.length) this.moveCursor(p, i + 1);
+          else if (p.row + p.rows < Rows) this.cursor = { row: p.row + p.rows, col: 0 };
           break;
         case "BS":
           if (!key.shift && i === 0) break;

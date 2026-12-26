@@ -85,24 +85,43 @@ export class Basic {
     this.vars.reset();
     this.resetRun();
   }
-  /** 保存する状態。 */
+  /**
+   * 保存する状態。動いているプログラムは、今の文から CONT で続けられるようにして残す
+   * （働きの途中は保存できない。INPUT で待っていれば、CONT でもう一度聞く）。
+   */
   state() {
+    const bytes = v => [...toBytes(v)];
     return {
       mode: this.mode,
       angle: this.angle,
-      answer: this.answer && [...toBytes(this.answer)],
+      answer: this.answer && bytes(this.answer),
       seed: this.expr.seed,
       vars: this.vars.state(),
+      run: {
+        cont: this.running && this.line ? { pos: this.stmt, line: this.line } : this.cont,
+        stack: this.stack.map(f => (f.kind === "for" ? { ...f, limit: bytes(f.limit), step: bytes(f.step) } : f)),
+        data: this.data,
+        using: this.using,
+        wait: this.wait,
+        waitKey: this.waitKey,
+        dot: this.dot,
+      },
     };
   }
   /** 保存した状態に戻す。 */
-  restore({ mode, angle, answer, seed, vars }) {
+  restore({ mode, angle, answer, seed, vars, run }) {
     this.start();
     this.resetRun();
+    this.view.leave(); // 直していた一覧は、戻した状態のものではない
+    this.view.current = null;
     Object.assign(this, { mode, angle });
     this.answer = answer && fromBytes(answer);
     this.expr.seed = seed;
     this.vars.restore(vars);
+    if (!run) return; // 前の版で保存したもの
+    const { stack, ...rest } = run;
+    Object.assign(this, rest);
+    this.stack = stack.map(f => (f.kind === "for" ? { ...f, limit: fromBytes(f.limit), step: fromBytes(f.step) } : f));
   }
 
   // ---- 起動 ------------------------------------------------------------------------------------
@@ -484,7 +503,6 @@ export class Basic {
   }
   /** ANS キーで打ったことにする文字。 */
   answerText() {
-    if (typeof this.answer === "string") return this.answer;
     return this.answer ? numberText(this.answer) : "";
   }
   /** INPUT で打った数の式を計算する。 @param {string} text */
