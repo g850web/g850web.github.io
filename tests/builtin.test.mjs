@@ -6,6 +6,7 @@ import { KeyInput, Codes } from "../docs/js/keyboard.js";
 import { BuiltinCore } from "../docs/js/builtin/machine.js";
 import { R } from "../docs/js/builtin/cpu.js";
 import { parseHex } from "../docs/js/builtin/monitor.js";
+import { parsePackage } from "../docs/js/package.js";
 
 let failed = false;
 /**
@@ -387,6 +388,36 @@ core = new BuiltinCore(mod);
 core.restore(inMonitor);
 type("USER\n");
 check("モニタにいるまま、保存して戻せる", rows().slice(0, 3), ["*USER", "FREE:0100-0105", "*"]);
+
+// ---- .g850（PC 版の「.g850保存」の形：機械語の区画と BASIC のプログラム）---------------------------
+tap("BASIC");
+mode("PRO");
+type("NEW\n10 CALL &H100\n20 PRINT 6*7\n");
+const lines = core.read(word(0x79e1) + 1, word(0x79e3) - word(0x79e1) - 1),
+  // B を表示して戻る：LD A,42h / CALL BE62h / RET
+  pkgCode = [0x3e, 0x42, 0xcd, 0x62, 0xbe, 0xc9],
+  g850 = (area, code, basic) =>
+    Uint8Array.of(0x47, 0x38, 0x35, 0x30, 1, 0, area & 0xff, area >> 8, code.length, 0, basic.length & 0xff, basic.length >> 8, ...code, ...basic),
+  file = g850(0x20, pkgCode, lines);
+let refused = "";
+try {
+  parsePackage(file.subarray(0, file.length - 1));
+} catch (error) {
+  refused = error.message;
+}
+check(".g850：切れたファイルは断る", refused, "length");
+check(".g850：読む", (({ areaSize, lines }) => ({ areaSize, lines }))(parsePackage(file)), { areaSize: 0x20, lines: 2 });
+type("NEW\n10 PRINT 0\n");
+mode("RUN");
+type("MON\n");
+type("USER00FF\n");
+tap("BASIC");
+check(".g850：入りきらなければ何も変えない", [core.loadPackage(parsePackage(g850(0x7600, [], lines))), layout()[0]], ["memory", 0x100]);
+check(".g850：読み込む", core.loadPackage(parsePackage(file)), null);
+input.clear();
+type("RUN\n");
+// 機械語の B は 0 行 0 桁（DE を決めずに呼ぶので）、そのあと BASIC が 42 を出す。
+check(".g850：区画を広げ、機械語と BASIC が動く", [layout()[0], rows().slice(0, 4)], [0x120, ["BUN MODE", "RUN", "                     42.", ">"]]);
 
 if (failed) process.exit(1);
 console.log("all ok");

@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// .g850 ファイル：機械語の領域と BASIC のプログラムを合わせたもの。Windows 版の src/shared/ProgramPackage.cs と同じ形。
+// ROM も、ほかの RAM（ファイル、TEXT、変数）も、実行の命令も入っていない（実行の仕方は読み込む側が決める）。
+//
+//   0  "G850"                 4 バイト
+//   4  形式の版（1）          1 バイト
+//   5  機種の系統（0 PC-G850 系、1 PC-E200 系、2 G813、3 G815）
+//   6  機械語の領域の大きさ   2 バイト、下の桁が先（モニタの USER：0100h〜0100h + 大きさ − 1。0 ならなし）
+//   8  機械語のバイト数       2 バイト（0100h から書く。領域の終わりの 00h は省いてある）
+//  10  BASIC のバイト数       2 バイト（RAM の形の行：行番号（上の桁が先）、長さ、中身、0Dh。終わりの FFh はない）
+//  12  機械語、続けて BASIC の行
+
+/** 形式の版。 */
+const Version = 1;
+/** 頭の大きさ。 */
+const Header = 12;
+
+/**
+ * BASIC の行を数える。
+ * @param {Uint8Array} b 行の並び。
+ * @returns {number} 行の数（形が違えば -1）。
+ */
+function countLines(b) {
+  let n = 0,
+    last = 0;
+  for (let i = 0; i < b.length; n++) {
+    if (i + 3 > b.length) return -1;
+    const number = (b[i] << 8) | b[i + 1],
+      len = b[i + 2];
+    if (number <= last || number > 65279 || len < 1 || i + 3 + len > b.length || b[i + 2 + len] !== 0x0d) return -1;
+    last = number;
+    i += 3 + len;
+  }
+  return n;
+}
+
+/**
+ * .g850 ファイルを読む。
+ * @param {Uint8Array} data ファイルの中身。
+ * @returns {{family: number, areaSize: number, code: Uint8Array, basic: Uint8Array, lines: number}}
+ * @throws {Error} .g850 の形でないとき（message は理由を表す短い英語：mark・version・family・length・area・lines）。
+ */
+export function parsePackage(data) {
+  const get = at => data[at] | (data[at + 1] << 8);
+  if (data.length < Header || String.fromCharCode(...data.subarray(0, 4)) !== "G850") throw new Error("mark");
+  if (data[4] !== Version) throw new Error("version");
+  if (data[5] > 3) throw new Error("family");
+  const areaSize = get(6),
+    codeLength = get(8),
+    basicLength = get(10);
+  if (Header + codeLength + basicLength !== data.length) throw new Error("length");
+  if (codeLength > areaSize || 0x100 + areaSize > 0x7700) throw new Error("area");
+  const basic = data.slice(Header + codeLength),
+    lines = countLines(basic);
+  if (lines < 0) throw new Error("lines");
+  return { family: data[5], areaSize, code: data.slice(Header, Header + codeLength), basic, lines };
+}

@@ -11,7 +11,7 @@ const Files = {
   "css/style.css": "sha256-BQ4YpIymMmWebMydlHlxEV9jlUMK1SN631yJ3TAnxBI=",
   "g850core.js": "sha256-eF3rvE9PWbWqS7Z6S9VKi9jEwVIAQzDFQVCEN20FmxU=",
   "g850core.wasm": "sha256-dF31ewUnPT9PW9/A5WJVU3X/scJDqn/0nRYE1R1yF2A=",
-  "index.html": "sha256-VtcqlgBYKqAFwIz92+0xRsnxAk2/FFoN1YW/9OG3x+g=",
+  "index.html": "sha256-gpWMmBEIfLBcheJhDQO8Ok9lCpYQc342O3hnK9cphdM=",
   "js/afterimage.js": "sha256-x5yo7+KfPjVnAZo/MuMPTxifyrT8w5NbDvB5KGv1Nko=",
   "js/app.js": "sha256-sYFlwQPOSKsx6w69CvAhbLL7W5+S9K1Y/9V7iRZgbbU=",
   "js/audio-worklet.js": "sha256-xM9h7ZhEytfDhZew9RNFzKgG46hWa+WchKjb8ABZnzo=",
@@ -28,7 +28,7 @@ const Files = {
   "js/builtin/image.js": "sha256-MPnTOmXWoqEutt8JBZ4AZgMRHHLOdpVZ7pz7+OE5gE8=",
   "js/builtin/keys.js": "sha256-LhXxXeTuRHGg3DM9j9OdgT8CnZHUhvQM/fwP4b9QYuU=",
   "js/builtin/listview.js": "sha256-Wz3sMiUhhXcXb+0Tn8oy8/N1xk86EiWAIYfy+3uEfa4=",
-  "js/builtin/machine.js": "sha256-b3TN3VovcSwsR4q2v/7OHdywsIxnBb3QijXrCy0q2So=",
+  "js/builtin/machine.js": "sha256-PVwKQa7y4HccJ79+FheQYbvaEsRqb8rpS+CftpxsQ8M=",
   "js/builtin/math.js": "sha256-L4I3UcgbQwpvQQ89fKGTE2cvl+lT65dsIUqtezrVrNg=",
   "js/builtin/monitor.js": "sha256-GKgkz7nyM0ux3rmv2o9lEhWOZoIKw6eL7bAvWKcEfRo=",
   "js/builtin/num.js": "sha256-6V1v3upWZNIkWs6UqjNAtdp6zmsTn2lq3uKG4qXaObs=",
@@ -48,8 +48,9 @@ const Files = {
   "js/lang.js": "sha256-D3buM4EAibr+AtULCTDucPS2L9PSrxlw2qDSX9UGuTM=",
   "js/layout.js": "sha256-oiOshQ20G70rSWTnMI0mSj1gSepu97xFAaK5jvcsZ2Q=",
   "js/lcd.js": "sha256-pp1T8B1TJqO9hzIpOGbv66scBm1PRlhTKdoHf9B2V/k=",
+  "js/package.js": "sha256-kjMYYkKd8z8mQuBs027xT6AYQoq8m+v9b0R5ZVrPlDM=",
   "js/recorder.js": "sha256-3ST1OpEPu/gEpws45NqaglHftAWXlv8NfuJWKORQ7kA=",
-  "js/romload.js": "sha256-dsX6AxCTXYjPqSKcxoV4A99sdut9FyY2d5iyXpnNyRI=",
+  "js/romload.js": "sha256-Qvmf3zYnasn4C98OXJV/poFAx6B3YwqIVciTY4MLcq0=",
   "js/screen.js": "sha256-EQOexZbQC+xcACFUb5kofx7n2PYIcd5YTyDySDdnW8w=",
   "js/store.js": "sha256-NhXT25n4PiURea/kxQPaHh4RemteL1L5Pgq9hubUrWg=",
   "js/ui/controls.js": "sha256-5JLKVU171fHsNv8Tujg47TNihEp6wcOT9K5YEZg0vbU=",
@@ -57,7 +58,7 @@ const Files = {
   "js/ui/helpwindow.js": "sha256-OAok7s3kab7fBQuaqXbHco9NKSPJ4LDCgWzrCgvx0zA=",
   "js/ui/homescreen.js": "sha256-ojxBbp5yAoxSZfFOFVMvZ5Cg9IrIbqIB0qtxMvJW7Z0=",
   "js/ui/keysettings.js": "sha256-qpzlNJFGJUeVo45ROnEOPMpM36MkxhjXa1lUWhQxTyY=",
-  "js/ui/loadwindow.js": "sha256-VeMUTFGNjZ5e5nZcVm6GWyMb0Bo+hJQ/7xx3xt7oufE=",
+  "js/ui/loadwindow.js": "sha256-gzdGyOYfOrUaETow4LCUmeibECQdIgLz/fJOauMFOeY=",
   "js/ui/machine.js": "sha256-Q93Hk5XO7WbFUJVnTynyI3T+lRLXmjCty602WRmxVDo=",
   "js/ui/mainloop.js": "sha256-L0jEf9ovYD0oHZr/zXZLZz2DZOy7EuVZDrCdLx5uwr4=",
   "js/ui/message.js": "sha256-UWUdU69x+p7N9HM0T5uyXCSSMeEee+8VCflnGi/7ZMQ=",
@@ -73,7 +74,7 @@ const Files = {
   "manifest.webmanifest": "sha256-0O2fNmhFIqfB+ij42KGfemFSRop+I8n0HcUtzx18Fhg=",
   "manifest_en.webmanifest": "sha256-tBNqORBPbfvNCsJRONONFcEKGIvJWYJzE2oklr8+e38=",
 };
-const Version = "57a971b3f827";
+const Version = "d76ae6e88acd";
 // ---- ここまで ----
 
 /** この版のファイルを入れる所。同じサイト（origin）にほかのページがあっても混ざらないように、場所も名前に入れる。 */

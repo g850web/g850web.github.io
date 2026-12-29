@@ -44,3 +44,51 @@ export async function romLoad(input, parts, run) {
   if (run !== null) input.paste(`G${hex4(run)}\n`);
   return null;
 }
+
+/**
+ * ROM を使っているとき、.g850（package.js の parsePackage() の結果）を読み込む。ON/BRK・CLS・BASIC で BASIC に戻し、
+ * BASIC の行があれば今のプログラムと替え（Windows 版の BasicImage.Place と同じく RAM に直接）、機械語の区画が保存した
+ * ときの大きさに足りなければ純正のモニタで USER を打って広げ（ROM がプログラムを後ろへずらす）、機械語を 0100h から書く。
+ * run なら、BASIC の行があれば RUN、なければ CALL &H100 を打つ。足りなければ何も変えない。
+ * @param {import("./keyboard.js").KeyInput} input キー入力の待ち行列。
+ * @param {{areaSize: number, code: Uint8Array, basic: Uint8Array}} pkg
+ * @param {boolean} run 読み込んだら実行するか。
+ * @returns {Promise<"off" | "busy" | "memory" | null>} 置けなかった理由。置けたら null。
+ */
+export async function romLoadPackage(input, pkg, run) {
+  const core = input.getCore();
+  if (!core) return "off";
+  input.clear();
+  for (const key of ["ON/BRK", "CLS", "BASIC"]) input.tap(Codes[key]);
+  if (!(await input.when(c => c.symbols() & RunPro, 3))) return "busy";
+  // BASIC の区画：79E1h が指す FFh の次から、79E3h が指す FFh まで。空きは 79FCh（変数の下の端）まで、ROM の作業の分を残す。
+  const start = word(core, 0x79e1) + 1,
+    end = word(core, 0x79e3),
+    bottom = word(core, 0x79fc),
+    need = 0xff + pkg.areaSize,
+    grow = Math.max(0, need - (word(core, UserEnd) - 1)),
+    longer = pkg.basic.length ? pkg.basic.length - (end - start) : 0;
+  if (bottom <= end || grow + longer > bottom - end - 1 - 0x100) return "memory";
+  if (pkg.basic.length) {
+    const last = start + pkg.basic.length;
+    core.write(start, Uint8Array.of(...pkg.basic, 0xff));
+    core.write(0x79e3, Uint8Array.of(last & 0xff, last >> 8));
+    core.write(0x7f35, Uint8Array.of(0)); // プログラムの状態：CONT や FOR を前のプログラムで続けない
+    input.tap(Codes.CLS); // ROM の編集の位置を新しいプログラムに戻す
+  }
+  if (grow) {
+    input.paste("MON\n");
+    if (!(await input.when(c => !(c.symbols() & RunPro), 3))) return "busy";
+    input.paste(`USER${hex4(need)}\n`);
+    if (!(await input.when(c => word(c, UserEnd) - 1 >= need, 3))) return "memory";
+    input.tap(Codes.BASIC); // モニタから BASIC の RUN モードへ
+    if (!(await input.when(c => c.symbols() & RunPro, 3))) return "busy";
+  }
+  if (pkg.code.length) core.write(0x100, pkg.code);
+  if (run) {
+    if (!(core.symbols() & 1)) input.tap(Codes.BASIC); // PRO なら RUN モードへ
+    input.tap(Codes.CLS);
+    input.paste(pkg.basic.length ? "RUN\n" : "CALL &H100\n");
+  }
+  return null;
+}

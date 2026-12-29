@@ -290,6 +290,33 @@ export class BuiltinCore extends Core {
     return null;
   }
   /**
+   * .g850 を読み込む（package.js の parsePackage() の結果）：BASIC の行があれば今のプログラムと替え、機械語の区画が
+   * 保存したときの大きさに足りなければ広げ（モニタの USER と同じ）、機械語を 0100h から置いて、BASIC の RUN モードに
+   * 戻る。実行はしない（呼ぶ側が RUN や CALL を打つ）。足りなければ何も変えない。
+   * @param {{areaSize: number, code: Uint8Array, basic: Uint8Array}} pkg
+   * @returns {"off" | "memory" | null} 置けなかった理由（電源が切れている、入りきらない）。置けたら null。
+   */
+  loadPackage(pkg) {
+    const { basic } = this,
+      { monitor, program } = basic;
+    if (this.off) return "off";
+    const need = UserStart + pkg.areaSize - 1,
+      grow = Math.max(0, need - (monitor.userEnd ?? UserStart - 1)),
+      longer = pkg.basic.length ? pkg.basic.length - (program.end - program.first) : 0;
+    if (grow + longer > program.free) return "memory";
+    if (pkg.basic.length) program.replace(pkg.basic);
+    if (grow && !monitor.reserve(need)) return "memory";
+    if (pkg.code.length) this.store(UserStart, pkg.code);
+    basic.forgetPlaces();
+    basic.view.current = null;
+    basic.mode = Mode.Run;
+    this.frames = [];
+    this.keys.flush();
+    this.system.resetStack();
+    this.enter("main", basic.main());
+    return null;
+  }
+  /**
    * ROM の入口の結果をレジスタに置いて、呼んだところへ戻る。
    * @param {{a?: number, bc?: number, de?: number, hl?: number, carry?: boolean, zero?: boolean}} [out]
    *   変えるレジスタ（ないものはそのまま）。

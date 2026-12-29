@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import createG850 from "../docs/g850core.js";
 import { Core, CpuHz } from "../docs/js/core.js";
 import { KeyInput, Codes } from "../docs/js/keyboard.js";
-import { romLoad } from "../docs/js/romload.js";
+import { romLoad, romLoadPackage } from "../docs/js/romload.js";
+import { parsePackage } from "../docs/js/package.js";
 
 if (!process.argv[2]) {
   console.log("skip: give a PC-G850 series ROM file");
@@ -85,4 +86,37 @@ assert.equal(word(0x7ffe), 0x2100);
 
 // エラーを出したモニタからも読み込める（CLS で消す）。
 assert.equal(await load([{ at: 0x100, data: code }], 0x100), null);
+
+// ---- .g850：BASIC を替え、区画を広げ（ROM がプログラムをずらす）、RUN で機械語と BASIC が動く ----
+idle();
+input.tap(Codes.BASIC);
+idle();
+for (let i = 0; i < 3 && !(core.symbols() & 2); i++) {
+  input.tap(Codes.BASIC);
+  idle();
+}
+type("NEW\n10 CALL &H100\n20 POKE &H120,42\n");
+const lines = core.dump(word(0x79e1) + 1, word(0x79e3) - word(0x79e1) - 1),
+  file = Uint8Array.of(0x47, 0x38, 0x35, 0x30, 1, 0, 0x00, 0x30, code.length, 0, lines.length, 0, ...code, ...lines);
+type("NEW\n10 PRINT 0\n");
+assert.equal(await load([{ at: 0x100, data: code }], null), null); // モニタに入る
+type("USER00FF\n");
+input.tap(Codes.BASIC);
+idle();
+assert.equal(word(0x7ffe), 0x100, "区画を返した");
+let packed;
+const going = romLoadPackage(input, parsePackage(file), true).then(r => (packed = r));
+for (let i = 0; packed === undefined && i < 400; i++) {
+  sec(0.05);
+  await null;
+}
+await going;
+idle();
+sec(1);
+assert.equal(packed, null);
+assert.equal(word(0x7ffe), 0x3100, ".g850 の区画");
+assert.deepEqual(core.dump(0x100, code.length), code, ".g850 の機械語");
+assert.deepEqual(core.dump(word(0x79e1) + 1, lines.length), lines, ".g850 の BASIC");
+assert.equal(core.dump(0x120, 1)[0], 42, "RUN で BASIC が動いた");
+console.log(".g850 ok");
 console.log("romload ok");
