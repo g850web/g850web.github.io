@@ -11,8 +11,8 @@ export const R = { A: 0, F: 1, BC: 2, DE: 3, HL: 4, IX: 5, IY: 6, SP: 7, PC: 8, 
 export const Carry = 0x01,
   Zero = 0x40;
 
-/** BASIC のモード。 */
-export const Mode = { Run: 1, Pro: 2 };
+/** BASIC のモードと、機械語モニタ。 */
+export const Mode = { Run: 1, Pro: 2, Mon: 3 };
 
 /** キーを見る間隔（サイクル）。キーを待つ間は、これだけ時間を過ごしては見る。 */
 export const TickCycles = ms(10);

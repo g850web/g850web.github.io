@@ -7,7 +7,7 @@ import { circle, gcursor, gprint, line, paint, pset } from "./drawing.js";
 import { BasicError, Fault, Finish, syntax } from "./errors.js";
 import { readNumber } from "./expr.js";
 import { Angle } from "./math.js";
-import { ms } from "./cpu.js";
+import { Mode, ms } from "./cpu.js";
 import { add, compare, fromInt, round, text as numberText } from "./num.js";
 import { formatNumber, parseFormat } from "./using.js";
 import { Columns, Dot, Rows } from "./screen.js";
@@ -602,6 +602,13 @@ function out(b) {
 function* call(b) {
   yield* b.call(b.expr.address());
 }
+/** MON：機械語モニタに入る。直接実行だけで、後ろには何も書けない（純正で、プログラムの中は ERROR 12、後ろに続けると 10）。 */
+function mon(b) {
+  if (b.running) throw new BasicError(Fault.Mode);
+  if (b.expr.peek() !== Mark.End) syntax();
+  b.mode = Mode.Mon;
+  b.monitor.open();
+}
 /** 文の終わりまで読み飛ばす（ここでは働かない文）。 */
 const ignore = b => b.skipStatement();
 
@@ -665,6 +672,7 @@ export const Statements = new Map(
     POKE: poke,
     OUT: out,
     CALL: call,
+    MON: mon,
     // 周りの機器（プリンター、11 ピン、パスワード）は、ここでは何もしない
     PIOSET: ignore,
     PIOPUT: ignore,

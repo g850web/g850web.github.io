@@ -4,6 +4,7 @@
 // 打った文字は画面の文字（24 × 6）にそのまま入り、行は start から end の前までになる。上へ送られて見えなくなった
 // 分は pre に持つ。初めのキーが来るまでは、印（「>」や INPUT の文字列）だけを出して待つ。カーソルは「_」。
 import { ms } from "./cpu.js";
+import { MonitorKeys } from "./monitor.js";
 import { Columns, Rows } from "./screen.js";
 
 const Cells = Columns * Rows;
@@ -180,7 +181,8 @@ export class Editor {
   }
   /**
    * 行を読む。
-   * @param {{input?: boolean}} [mode] input：INPUT の入力（操作のキーは返さない）。
+   * @param {{input?: boolean, monitor?: boolean}} [mode] input：INPUT の入力（操作のキーは返さない）。
+   *   monitor：モニタの行（ON/BRK は何もせず、操作のキーは CLS と BASIC だけ返す。純正と同じ）。
    * @returns {Generator<unknown, Result>}
    */
   *read(mode = {}) {
@@ -205,9 +207,13 @@ export class Editor {
     return "text" in got ? got.text : null;
   }
   /** キーの働き。 @returns {Result | null} 入力を終えるなら結果。 */
-  dispatch(key, { input = false } = {}) {
+  dispatch(key, { input = false, monitor = false } = {}) {
     if ("ch" in key) {
-      if (this.phase === "mark") {
+      if (this.phase === "mark" && monitor) {
+        // モニタの「*」は残して、その後ろに打つ
+        this.moveTo(this.end);
+        this.open();
+      } else if (this.phase === "mark") {
         this.begin();
         // 答えのすぐ後の演算の記号は、答えに続けて計算する（純正と同じ）
         if (this.basic.chain && Operators.includes(key.ch)) this.putText(this.basic.answerText());
@@ -235,6 +241,7 @@ export class Editor {
         if (this.phase === "edit") this.insert = !this.insert;
         return null;
       case "ANS":
+        if (monitor) return null;
         if (this.phase === "mark") this.begin();
         this.putText(this.basic.answerText());
         return null;
@@ -245,11 +252,12 @@ export class Editor {
         }
         return key;
       case "BREAK":
+        if (monitor) return null;
         if (!input) this.erase();
         this.moveTo(this.end);
         return key;
       default:
-        return input ? null : key;
+        return input || (monitor && !MonitorKeys.has(key.key)) ? null : key;
     }
   }
   /** 打ち終えた行を、LIST の形で出し直す（純正は、直接実行の行をそうして出す）。 @param {string} text */
@@ -261,7 +269,6 @@ export class Editor {
     screen.print(text);
     if (screen.x) screen.newline();
   }
-  /** ENTER：行を返し、出力の位置を次の行にする。 */
   /** ENTER：打った行を返す。 @param {boolean} [input] INPUT の入力か。 */
   enter(input = false) {
     const { screen } = this.m,

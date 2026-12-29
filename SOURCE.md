@@ -36,7 +36,8 @@ flowchart LR
 |---|---|
 | `app.js` | 始まり。起動だけをする |
 | `core.js` | コア（wasm）の呼び出し、ROM の形の見分け |
-| `keyboard.js` | キーの名前とコード（g800 の順）、記号を打つときのキー、キー入力の待ち行列 |
+| `keyboard.js` | キーの名前とコード（g800 の順）、記号を打つときのキー、キー入力の待ち行列（`when()` で本体の様子を待つ） |
+| `romload.js` | ROM を使っているときの機械語の読み込み（純正のモニタに `MON`・`USER`・`G` をキーで打つ） |
 | `bindings.js`・`gamepad.js` | キーの割り当て、コントローラーの読み取り |
 | `audio.js`・`audio-worklet.js` | 音（後者は音のスレッドで動く） |
 | `screen.js` | 画面全体。表示の切り替え、押した位置からキーを探すこと、押したキーの絵 |
@@ -62,6 +63,7 @@ flowchart LR
 | `saving.js` | 本体の状態の保存（ROM ごと）、タブの間の引き継ぎ |
 | `urlprogram.js` | URL の指定（`view=`・`lang=`）を読む |
 | `romwindow.js` | ROM と外観を選ぶ画面 |
+| `loadwindow.js` | 機械語を読み込む画面 |
 | `recordwindow.js` | 録画のボタンと保存の画面 |
 | `keysettings.js` | キーの割り当ての画面（PC のキーボードとコントローラーのタブ） |
 | `homescreen.js` | 全画面、ホーム画面のアイコン |
@@ -87,6 +89,7 @@ JavaScript の働きは generator（`function*`）で書き、時間（サイク
 | `tokenizer.js`・`tables.js` | 中間コードへの変換と `LIST` の形、キーワードと略語の表 |
 | `program.js`・`vars.js` | プログラムの区画、変数 |
 | `editor.js`・`listview.js` | 行の入力とカーソル、PRO モードの一覧と直す形 |
+| `monitor.js` | 機械語モニタ（`MON` の `USER`・`G`）、機械語の区画、インテル HEX の読み取り |
 | `drawing.js`・`using.js` | 点と線と円と `PAINT`、`USING` の書式 |
 | `screen.js`・`font.js`・`keys.js` | 液晶への文字の出力と表示シンボル、字形、キー |
 | `errors.js`・`cpu.js`・`bytes.js` | エラーの番号、レジスタの番号と時間、バイトの読み書き |

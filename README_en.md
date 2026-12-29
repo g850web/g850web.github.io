@@ -74,8 +74,9 @@ Press 2ndF and then BASIC for the assembler (ASMBL), or 2ndF and then TEXT (F2) 
 | 6 | <img src="images/button-keys.png" alt="Key bindings" height="28"> | Change the [key bindings](#key-bindings) |
 | 7 | <img src="images/button-reset.png" alt="Reset" height="28"> | Reset the machine ([the RAM can be kept](#saving-reset-and-erasing)) |
 | 8 | <img src="images/button-rom.png" alt="ROM" height="28"> | [Choose the ROM](#using-your-own-rom) and the [case](#case) |
-| 9 | <img src="images/button-afterimage.png" alt="Afterimage" height="28"> | Use the [realistic afterimage](#afterimage). Press again to stop |
-| 10 | <img src="images/button-help.png" alt="Help" height="28"> | Help. Also switches the [language](#language) and [colors](#colors), and erases the machine |
+| 9 | <img src="images/button-load.png" alt="Load machine code" height="28"> | [Load machine code](#loading-machine-code) |
+| 10 | <img src="images/button-afterimage.png" alt="Afterimage" height="28"> | Use the [realistic afterimage](#afterimage). Press again to stop |
+| 11 | <img src="images/button-help.png" alt="Help" height="28"> | Help. Also switches the [language](#language) and [colors](#colors), and erases the machine |
 
 On a phone held upright, button 6 is hidden. Turn the phone sideways to see it.
 
@@ -145,7 +146,19 @@ Press Ctrl+V (⌘V on a Mac) on the page to send text, such as a BASIC program, 
 - A tab becomes four spaces. Characters the machine's keys cannot type (such as kana and kanji) are left out, and you are told how many.
 - Up to 4,096 characters go at once.
 
-Loading program files is not in this version ([Not in this version](#not-in-this-version)).
+Loading BASIC program files is not in this version ([Not in this version](#not-in-this-version)). Machine-code files [can be loaded](#loading-machine-code).
+
+### Loading machine code
+
+You can load a file of machine code into RAM, both without a ROM and with your own ROM.
+
+1. Press the down-arrow button at the top (9 in [Buttons](#buttons)).
+2. Choose an Intel HEX file (.hex, .ihx) or a raw file of machine code (.bin and others). A .bin file goes to "Address" (hexadecimal, 0100 at first); a HEX file goes to the addresses written in it.
+3. Press "Load".
+
+If the machine-code area (`USER` in the monitor) is too small, it grows first; then the code is put in place and the machine enters the monitor. With "Run it after loading" ticked, the monitor calls it with `G` (at "Run address", or the first address if that is empty). The code must fit within 0100h-7FFFh and in the space left by the BASIC program and the variables.
+
+With your own ROM, a running BASIC program is stopped with ON/BRK, and `MON`, `USER` and `G` are typed into the ROM's monitor as key presses (they show on the screen as typed). The area only grows; it never shrinks. If a machine-code program is running and does not stop, loading fails: press RESET and try again.
 
 ## Views
 
@@ -247,11 +260,12 @@ Press the ROM button (the chip) at the top and choose a file with "Choose a ROM"
 BASIC and machine-code programs run. Instead of the machine's ROM, the emulator does the following itself.
 
 - **BASIC**: typing, editing (the PRO mode list and the edit form) and running programs, calculations, the screen, graphics (`PSET`, `LINE`, `CIRCLE`, `PAINT`, `GPRINT` and so on), sound (`BEEP`), and statements such as `IF...THEN...ELSE...ENDIF`, `SWITCH`, `REPEAT` and `WHILE`.
-- **Calls from machine code**: the published ROM entry points (showing characters, reading keys and so on). Write machine code with `POKE` and run it with `CALL`.
+- **Calls from machine code**: the published ROM entry points (showing characters, reading keys and so on). Write machine code with `POKE` or [load it from a file](#loading-machine-code), and run it with `CALL` or `G` in the monitor.
+- **Machine-code monitor**: enter it with `MON`. `USER` (reserve the machine-code area) and `G` (call an address) work. The BASIC key goes back to BASIC.
 
 The following do not work. For them, run [your own ROM](#using-your-own-rom).
 
-- The machine-code monitor, assembler, C, CASL, text editor and STAT mode
+- Monitor commands other than `USER` and `G`, the assembler, C, CASL, text editor and STAT mode
 - File statements (`SAVE`, `LOAD`, `BSAVE`, `OPEN` and so on), the printer and the 11-pin port
 - `AUTO`, and the all-reset (to clear the RAM, use "Erase RAM and start afresh" in "?")
 
@@ -261,7 +275,6 @@ It does not behave exactly like the ROM.
 - The last digit of a function's result may differ from the real machine.
 - BASIC statements and calls from machine code may take a different time. Games may run at a slightly different speed.
 - Machine code that calls an address inside the ROM directly, instead of a published entry point, or that reads the ROM, does not work.
-- With no monitor, there is no machine-code area (`USER`). What you write with `POKE` is not protected, so a growing BASIC program or its variables may overwrite it.
 
 The list of known differences is in [DIFFERENCES_en.md](DIFFERENCES_en.md).
 
@@ -284,7 +297,7 @@ How it was made, what it was based on and what was kept the same as the original
 
 ## Not in this version
 
-- No loading or saving of program files (BAS, machine-code BIN or HEX and so on), no programs in the URL, no sharing. BASIC programs can be typed in by [pasting](#typing-in-programs).
+- No loading or saving of program files (BAS and so on), no programs in the URL, no sharing. BASIC programs can be typed in by [pasting](#typing-in-programs). Machine-code files (BIN, HEX) [can be loaded](#loading-machine-code).
 - The 11-pin port (SIO, printer, cassette) is not connected.
 - PC-E200 series, PC-G813, G815 and other ROMs are not supported.
 
@@ -320,6 +333,7 @@ node tests/rom.test.mjs
 node tests/afterimage.test.mjs
 node tests/builtin.test.mjs
 node tests/boot.test.mjs ROMFILE
+node tests/romload.test.mjs ROMFILE
 ```
 
 Offline behaviour, RAM saving and hand-off between tabs are checked with Chrome and [uv](https://docs.astral.sh/uv/). The ROM goes only into a temporary browser for the test.

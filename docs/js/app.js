@@ -5,6 +5,7 @@ import "./ui/controls.js";
 import "./ui/homescreen.js";
 import "./ui/helpwindow.js";
 import { loadBindings } from "./ui/keysettings.js";
+import "./ui/loadwindow.js";
 import { app, input, newCore, screen, sound } from "./ui/machine.js";
 import { startLoop } from "./ui/mainloop.js";
 import { hideMessage, notify } from "./ui/message.js";

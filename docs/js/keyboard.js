@@ -58,7 +58,8 @@ export const KeyDownCycles = 270000, // キーを押したあと
   EnterSettleCycles = 900000, // ENTER のあと、ROM が行をしまう間
   ModifierCycles = 90000, // 画面で押したままにした SHIFT を離したあと
   ShiftLeadCycles = 180000, // 一緒に押す SHIFT を押したあと（そのキーを押す前）
-  ShiftTailCycles = 180000; // 一緒に押した SHIFT を離したあと
+  ShiftTailCycles = 180000, // 一緒に押した SHIFT を離したあと
+  PollCycles = 400000; // when() で本体の様子を調べる間（50ms）
 
 /**
  * 1文字に当たる本体のキーと、一緒に押す SHIFT（なければ -1）。なければ null。
@@ -89,7 +90,7 @@ export class KeyInput {
   constructor(getCore, show = () => {}) {
     this.getCore = getCore;
     this.show = show;
-    /** @type {{code: number, down: boolean, cycles: number}[]} */
+    /** @type {({code: number, down: boolean, cycles: number} | {check: () => number})[]} check は when() の分 */
     this.queue = [];
     this.held = new Set(); // 画面で押した SHIFT（次のキーまで押したまま）
     this.holding = new Map(); // 元 → {code, modifier}
@@ -174,12 +175,46 @@ export class KeyInput {
    */
   next() {
     const core = this.getCore();
-    if (!core || this.wait !== 0 || this.queue.length === 0) return false;
-    const op = this.queue.shift();
-    core.key(op.code, op.down);
-    this.wait = op.cycles;
-    this.show(NameOf(op.code), op.down);
-    return true;
+    while (core && this.wait === 0 && this.queue.length) {
+      const op = this.queue[0];
+      if (op.check) {
+        const again = op.check();
+        if (again) {
+          this.wait = again;
+          return true;
+        }
+        this.queue.shift();
+        continue;
+      }
+      this.queue.shift();
+      core.key(op.code, op.down);
+      this.wait = op.cycles;
+      this.show(NameOf(op.code), op.down);
+      return true;
+    }
+    return false;
+  }
+  /**
+   * 待ち行列のここまでを送り終えたら、test が true になるまで本体を動かして待つ（PollCycles ごとに調べる）。
+   * @param {(core: import("./core.js").Core) => unknown} test 調べる関数。
+   * @param {number} seconds 待つ長さの上限（本体の秒）。
+   * @returns {Promise<boolean>} true になったら true。seconds 秒たっても false のとき、本体が替わったとき、本体が
+   *   ないときは false。待ち行列が clear() で捨てられたら、決まらないまま終わる。
+   */
+  when(test, seconds) {
+    const core = this.getCore();
+    if (!core) return Promise.resolve(false);
+    return new Promise(resolve => {
+      let left = Math.ceil((seconds * 8000000) / PollCycles);
+      this.queue.push({
+        check: () => {
+          const ok = this.getCore() === core && !!test(core);
+          if (ok || this.getCore() !== core || --left < 0) return resolve(ok), 0;
+          return PollCycles;
+        },
+      });
+      this.next();
+    });
   }
   /**
    * by が離されるまで本体のキーを押したままにする。

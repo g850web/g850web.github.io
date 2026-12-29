@@ -5,6 +5,7 @@ import { CpuHz } from "../docs/js/core.js";
 import { KeyInput, Codes } from "../docs/js/keyboard.js";
 import { BuiltinCore } from "../docs/js/builtin/machine.js";
 import { R } from "../docs/js/builtin/cpu.js";
+import { parseHex } from "../docs/js/builtin/monitor.js";
 
 let failed = false;
 /**
@@ -334,6 +335,58 @@ sec(0.5);
 tap("ON/BRK");
 type("CONT\n");
 check("CIRCLE の途中で ON/BRK", rows().slice(0, 4), ["RUN", "BREAK IN 10", "CONT", "                      7."]);
+
+// ---- 機械語モニタ（どれも純正で見た画面と番地）---------------------------------------------
+const word = a => core.dump(a, 2)[0] | (core.dump(a, 2)[1] << 8);
+const layout = () => [0x7ffe, 0x7973, 0x7975, 0x79e1, 0x79e3].map(word);
+mode("PRO");
+type("NEW\n10 A=1\n");
+mode("RUN");
+type("MON\n");
+check("MON", rows().slice(0, 2), ["MACHINE LANGUAGE MONITOR", "*"]);
+type("USER01FF\n");
+check("USER01FF", rows().slice(1, 4), ["*USER01FF", "FREE:0100-01FF", "*"]);
+check("USER01FF で区画がずれる", layout(), [0x200, 0x219, 0x21a, 0x21b, 0x223]);
+type("USER7FFF\n");
+check("入りきらない USER は MEMORY ERROR", rows()[4], " MEMORY ERROR");
+tap("CLS");
+type("USERXYZ\n");
+check("16 進でなければ SYNTAX ERROR", rows()[1], " SYNTAX ERROR");
+tap("CLS");
+core.store(0x100, [0x3e, 0x41, 0xcd, 0x62, 0xbe, 0xc9]); // LD A,'A'：CALL BE62h：RET
+type("G0100\n");
+check("G で呼んで、戻ると「*」", rows().slice(0, 2), ["AG0100", "*"]);
+tap("BASIC");
+mode("PRO");
+type("LIST\n");
+check("ずらした BASIC のプログラム", rows()[0], "10:A=1");
+mode("RUN");
+type("MON\n");
+type("USER00FF\n");
+check("USER00FF で区画をなくす", layout(), [0x100, 0x119, 0x11a, 0x11b, 0x123]);
+tap("BASIC");
+
+// ---- 機械語の読み込み（画面のメニューから）--------------------------------------------------
+check("インテル HEX を読む", parseHex(":03010000AABBCCCB\r\n:00000001FF\r\n"), [{ at: 0x100, data: [0xaa, 0xbb, 0xcc] }]);
+let bad = "";
+try {
+  parseHex(":03010000AABBCC00\n");
+} catch (error) {
+  bad = error.message;
+}
+check("チェックサムの違う HEX は断る", bad, "line 1: checksum");
+check("0100h より前には置かない", core.load([{ at: 0xff, data: [0] }], null), "range");
+check("読み込んで呼ぶ", core.load([{ at: 0x100, data: [0x3e, 0x42, 0xcd, 0x62, 0xbe, 0xc9] }], 0x100), null);
+settle();
+check("読み込んだ区画と、呼んだ結果", rows().slice(0, 5), ["BACHINE LANGUAGE MONITOR", "*USER", "FREE:0100-0105", "*G0100", "*"]);
+check("区画は 0100h〜0105h", layout()[0], 0x106);
+tap("CLS");
+const inMonitor = core.snapshot();
+core.dispose();
+core = new BuiltinCore(mod);
+core.restore(inMonitor);
+type("USER\n");
+check("モニタにいるまま、保存して戻せる", rows().slice(0, 3), ["*USER", "FREE:0100-0105", "*"]);
 
 if (failed) process.exit(1);
 console.log("all ok");

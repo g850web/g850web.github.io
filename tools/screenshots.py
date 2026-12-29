@@ -103,6 +103,7 @@ BUTTONS = {
     "btnKeys": "keys",
     "btnReset": "reset",
     "btnRom": "rom",
+    "btnLoad": "load",
     "btnAfterimage": "afterimage",
     "btnHelp": "help",
 }

@@ -1,0 +1,88 @@
+// ROM を使っているときの機械語の読み込み（docs/js/romload.js）を Node で確かめる。ROM のファイルを引数に渡す。
+//   node tests/romload.test.mjs ROM のファイル
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import createG850 from "../docs/g850core.js";
+import { Core, CpuHz } from "../docs/js/core.js";
+import { KeyInput, Codes } from "../docs/js/keyboard.js";
+import { romLoad } from "../docs/js/romload.js";
+
+if (!process.argv[2]) {
+  console.log("skip: give a PC-G850 series ROM file");
+  process.exit(0);
+}
+const core = new Core(await createG850(), new Uint8Array(readFileSync(process.argv[2])));
+const input = new KeyInput(() => core);
+const sec = s => input.run(Math.round(CpuHz * s));
+const idle = () => {
+  while (!input.idle) sec(0.05);
+  sec(0.3);
+};
+const word = at => {
+  const b = core.dump(at, 2);
+  return b[0] | (b[1] << 8);
+};
+/** romLoad を終わるまで動かす。 */
+async function load(parts, run) {
+  let result;
+  const done = romLoad(input, parts, run).then(r => (result = r));
+  for (let i = 0; result === undefined && i < 400; i++) {
+    sec(0.05);
+    await null;
+  }
+  await done;
+  idle();
+  return result;
+}
+const type = text => {
+  input.paste(text);
+  idle();
+};
+
+sec(2);
+type("Y\n"); // 初めての起動は「MEMORY CLEAR O.K.?」を聞く
+// BASIC のプログラム（区画を広げると ROM が後ろへずらす）を入れておき、ずれても壊れないかを見る。
+input.tap(Codes.BASIC);
+idle();
+type("NEW\n");
+for (let n = 10; n <= 400; n += 10) type(`${n} PRINT "${"X".repeat(40)}"\n`);
+const start = word(0x79e1),
+  end = word(0x79e3),
+  program = core.dump(start, end - start + 1);
+
+// A を表示して戻る：LD A,41h / CALL BE62h / RET
+const code = Uint8Array.of(0x3e, 0x41, 0xcd, 0x62, 0xbe, 0xc9);
+assert.equal(await load([{ at: 0x100, data: Uint8Array.of() }], null), "empty");
+assert.equal(await load([{ at: 0xff, data: code }], null), "range");
+assert.equal(await load([{ at: 0x100, data: code }, { at: 0x7ff0, data: new Uint8Array(0x20) }], null), "range");
+
+// 長い区画：プログラムを大きく動かす。
+const big = new Uint8Array(0x2000).map((_, i) => (i * 7) & 0xff);
+big.set(code);
+assert.equal(await load([{ at: 0x100, data: big }], 0x100), null);
+assert.equal(word(0x7ffe), 0x2100, "区画の終わり＋1");
+assert.deepEqual(core.dump(0x100, big.length), big, "書いた機械語");
+assert.equal(word(0x79e1), start + 0x2000, "BASIC の始まりがずれる");
+assert.deepEqual(core.dump(word(0x79e1), program.length), program, "BASIC のプログラムは壊れない");
+assert.equal(core.symbols() & 3, 0, "モニタのまま");
+
+// 走っているプログラムを止め、足りている区画には USER で区画を出すだけ（区画は縮めない）。
+input.tap(Codes.BASIC); // モニタから RUN、もう 1 回で PRO
+input.tap(Codes.BASIC);
+idle();
+assert.equal(core.symbols() & 3, 2, "PRO");
+type("NEW\n10 GOTO 10\n");
+input.tap(Codes.BASIC);
+idle();
+type("RUN\n");
+assert.equal(await load([{ at: 0x200, data: code }], null), null);
+assert.equal(word(0x7ffe), 0x2100, "区画は変えない");
+assert.deepEqual(core.dump(0x200, code.length), code);
+
+// 入りきらない：ROM が MEMORY ERROR を出し、区画はそのまま。
+assert.equal(await load([{ at: 0x100, data: new Uint8Array(0x7f00) }], null), "memory");
+assert.equal(word(0x7ffe), 0x2100);
+
+// エラーを出したモニタからも読み込める（CLS で消す）。
+assert.equal(await load([{ at: 0x100, data: code }], 0x100), null);
+console.log("romload ok");

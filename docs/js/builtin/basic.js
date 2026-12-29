@@ -8,6 +8,7 @@ import { Editor } from "./editor.js";
 import { BasicError, Fault, Finish, syntax } from "./errors.js";
 import { Expressions } from "./expr.js";
 import { ListView } from "./listview.js";
+import { Monitor } from "./monitor.js";
 import { Angle } from "./math.js";
 import { Mode, R, ms } from "./cpu.js";
 import { answerText, fromBytes, text as numberText, toBytes, toInt } from "./num.js";
@@ -39,6 +40,7 @@ export class Basic {
     this.expr = new Expressions(this);
     this.editor = new Editor(this);
     this.view = new ListView(this);
+    this.monitor = new Monitor(this);
     this.mode = Mode.Run;
     this.angle = Angle.Deg;
     /** ANS キーで出す、最後の答え（なければ null）。 */
@@ -127,6 +129,12 @@ export class Basic {
   // ---- 起動 ------------------------------------------------------------------------------------
   /** リセットのあと（system.boot() から）。 @param {boolean} warm RAM の中身が使えたか。 */
   boot(warm) {
+    const { screen } = this.m;
+    // モニタで電源を入れ直すと、RUN モードに戻ったことを出す（純正と同じ）
+    if (this.mode === Mode.Mon) {
+      screen.print("RUN MODE");
+      screen.newline();
+    }
     this.start();
     this.resetRun();
     this.answer = null;
@@ -138,11 +146,14 @@ export class Basic {
   cold() {
     this.vars.clear();
   }
-  /** BASIC の働き：プロンプトから始める。 */
-  *main() {
+  /**
+   * BASIC の働き：プロンプトから始める（モニタにいれば、モニタの「*」から）。
+   * @param {string[]} [typed] モニタで、先に打ったことにする行（機械語の読み込みから）。
+   */
+  *main(typed = []) {
     this.start();
     this.showSymbols();
-    yield* this.prompts();
+    yield* this.prompts(typed);
   }
   /** モードと角度の表示シンボルを出す。 */
   showSymbols() {
@@ -154,9 +165,14 @@ export class Basic {
     screen.symbol(Symbol.Rad, this.angle !== Angle.Deg);
     this.busy(false);
   }
-  /** 入力を待って実行することを繰り返す。 */
-  *prompts() {
+  /** 入力を待って実行することを繰り返す。 @param {string[]} [typed] */
+  *prompts(typed = []) {
     for (;;) {
+      if (this.mode === Mode.Mon) {
+        yield* this.monitor.run(typed);
+        typed = [];
+        continue;
+      }
       this.running = false;
       this.expr.source = null;
       this.busy(false);

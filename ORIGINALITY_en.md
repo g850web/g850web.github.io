@@ -38,5 +38,6 @@ So that existing programs run, the following are the same as the original.
 | Key codes, values of `INKEY$` | Games tell keys apart with them |
 | Published ROM entry addresses, arguments and return values | Machine-code programs call them |
 | Fixed RAM addresses (start and end of the program, where variables are, and so on) and their values at start-up | BASIC and machine-code programs read and write them directly |
+| The machine-code area (from 0100h; its end + 1 at 7FFEh) and what `USER` does to RAM | Machine-code programs expect to be placed in that area |
 | Number of digits and rounding, time taken by BASIC statements | Results and game speed stay the same |
 | How things appear on the screen (right-aligned results, the `LIST` format, the edit form) | It looks and works the same |

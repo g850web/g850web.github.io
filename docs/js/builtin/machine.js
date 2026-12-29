@@ -12,9 +12,10 @@
 //   PowerOff      電源を切り、入るまで待つ
 import { Core } from "../core.js";
 import { Basic } from "./basic.js";
-import { Carry, PowerOff, R, Tick, TickCycles, Zero } from "./cpu.js";
+import { Carry, Mode, PowerOff, R, Tick, TickCycles, Zero } from "./cpu.js";
 import { PageSize, Stub, Trap, WaitEnd, InterruptAt, buildImage, trapAddresses } from "./image.js";
 import { Keys } from "./keys.js";
+import { UserStart, hex4 } from "./monitor.js";
 import { Rom } from "./rom.js";
 import { TextScreen } from "./screen.js";
 import { System } from "./system.js";
@@ -259,6 +260,34 @@ export class BuiltinCore extends Core {
     this.keys.reset();
     this.system.boot();
     this.enter("main", this.basic.main());
+  }
+  /**
+   * 機械語を読み込む：足りなければ機械語の区画を広げ（モニタの USER）、置いてモニタに入る。run があれば、そこを呼ぶ
+   * （モニタの G）。動いていた BASIC のプログラムは止める。画面には、モニタで打ったときと同じ形で出す。
+   * @param {{at: number, data: ArrayLike<number>}[]} parts 番地とバイトの並び。
+   * @param {number | null} run 呼ぶ番地（呼ばなければ null）。
+   * @returns {"off" | "empty" | "range" | "memory" | null} 置けなかった理由（電源が切れている、中身がない、区画
+   *   （0100h〜7FFFh）の外、入りきらない）。置けたら null。
+   */
+  load(parts, run) {
+    const { basic } = this,
+      { monitor } = basic,
+      used = parts.filter(p => p.data.length);
+    if (this.off) return "off";
+    if (!used.length) return "empty";
+    const low = Math.min(...used.map(p => p.at)),
+      high = Math.max(...used.map(p => p.at + p.data.length - 1));
+    if (low < UserStart || high > 0x7fff) return "range";
+    if ((monitor.userEnd ?? 0) < high && !monitor.reserve(high)) return "memory";
+    for (const p of used) this.store(p.at, p.data);
+    basic.forgetPlaces();
+    basic.mode = Mode.Mon;
+    monitor.open();
+    this.frames = [];
+    this.keys.flush();
+    this.system.resetStack();
+    this.enter("main", basic.main(run === null ? ["USER"] : ["USER", `G${hex4(run)}`]));
+    return null;
   }
   /**
    * ROM の入口の結果をレジスタに置いて、呼んだところへ戻る。

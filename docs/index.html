@@ -64,6 +64,7 @@
     <link rel="modulepreload" href="js/builtin/listview.js" />
     <link rel="modulepreload" href="js/builtin/machine.js" />
     <link rel="modulepreload" href="js/builtin/math.js" />
+    <link rel="modulepreload" href="js/builtin/monitor.js" />
     <link rel="modulepreload" href="js/builtin/num.js" />
     <link rel="modulepreload" href="js/builtin/program.js" />
     <link rel="modulepreload" href="js/builtin/rom.js" />
@@ -78,6 +79,7 @@
     <link rel="modulepreload" href="js/core.js" />
     <link rel="modulepreload" href="js/gamepad.js" />
     <link rel="modulepreload" href="js/keyboard.js" />
+    <link rel="modulepreload" href="js/romload.js" />
     <link rel="modulepreload" href="js/lang.js" />
     <link rel="modulepreload" href="js/layout.js" />
     <link rel="modulepreload" href="js/lcd.js" />
@@ -89,6 +91,7 @@
     <link rel="modulepreload" href="js/ui/helpwindow.js" />
     <link rel="modulepreload" href="js/ui/homescreen.js" />
     <link rel="modulepreload" href="js/ui/keysettings.js" />
+    <link rel="modulepreload" href="js/ui/loadwindow.js" />
     <link rel="modulepreload" href="js/ui/machine.js" />
     <link rel="modulepreload" href="js/ui/mainloop.js" />
     <link rel="modulepreload" href="js/ui/message.js" />
@@ -152,6 +155,11 @@
           <path
             d="M2 7.500h20v9H2v-2.500a2 2 0 0 0 0-4zM6 7.500V4M10 7.500V4M14 7.500V4M18 7.500V4M6 16.500V20M10 16.500V20M14 16.500V20M18 16.500V20"
           />
+        </svg>
+      </button>
+      <button id="btnLoad" title="機械語を読み込む" data-en-title="Load machine code">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v12M7 10l5 5 5-5M4 15v5h16v-5" />
         </svg>
       </button>
       <button id="btnAfterimage">
@@ -357,6 +365,52 @@
             <span lang="ja">保存した ROM で始める</span><span lang="en">Start with the saved ROM</span>
           </button>
           <button id="romClose" class="primary"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlgLoad">
+      <form method="dialog">
+        <h2><span lang="ja">機械語を読み込む</span><span lang="en">Load machine code</span></h2>
+        <p lang="ja">
+          インテル HEX（.hex・.ihx）か、機械語をそのまま並べたファイル（.bin など）を RAM に置き、機械語モニタに入ります。機械語の区画（モニタの
+          USER）が足りなければ広げます。ROM を使っているときは、動いているプログラムを止め、純正のモニタにキーで MON・USER・G を打ちます。
+        </p>
+        <p lang="en">
+          Puts an Intel HEX file (.hex, .ihx) or a raw file of machine code (.bin and others) into RAM and enters the
+          machine-code monitor. The machine-code area (USER in the monitor) grows if it is too small. With a ROM, it stops
+          the running program and types MON, USER and G into the monitor of the ROM.
+        </p>
+        <p>
+          <label
+            ><span lang="ja">ファイル</span><span lang="en">File</span><br /><input
+              type="file"
+              id="loadFile"
+              accept=".hex,.ihx,.bin,.HEX,.IHX,.BIN"
+          /></label>
+        </p>
+        <p>
+          <label
+            ><span lang="ja">置く番地（16 進。HEX はファイルの番地に置く）</span
+            ><span lang="en">Address (hexadecimal; HEX files go to their own addresses)</span>
+            <input id="loadAt" value="0100" size="5" maxlength="4" autocomplete="off"
+          /></label>
+        </p>
+        <p>
+          <label
+            ><input type="checkbox" id="loadRun" checked /><span lang="ja">読み込んだら実行する（モニタの G）</span
+            ><span lang="en">Run it after loading (G in the monitor)</span></label
+          ><br />
+          <label
+            ><span lang="ja">実行する番地（空なら、いちばん前の番地）</span
+            ><span lang="en">Run address (empty: the first address)</span>
+            <input id="loadRunAt" size="5" maxlength="4" autocomplete="off"
+          /></label>
+        </p>
+        <p id="loadMsg" class="small error"></p>
+        <div class="buttons">
+          <button id="loadClose"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
+          <button id="loadGo" class="primary"><span lang="ja">読み込む</span><span lang="en">Load</span></button>
         </div>
       </form>
     </dialog>
