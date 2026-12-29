@@ -105,7 +105,7 @@ input.tap(Codes.BASIC);
 idle();
 assert.equal(word(0x7ffe), 0x100, "区画を返した");
 let packed;
-const going = romLoadPackage(input, parsePackage(file), true).then(r => (packed = r));
+const going = romLoadPackage(input, parsePackage(file), "RUN").then(r => (packed = r));
 for (let i = 0; packed === undefined && i < 400; i++) {
   sec(0.05);
   await null;
@@ -116,6 +116,8 @@ sec(1);
 assert.equal(packed, null);
 assert.equal(word(0x7ffe), 0x3100, ".g850 の区画");
 assert.deepEqual(core.dump(0x100, code.length), code, ".g850 の機械語");
+// ROM がずらした前のプログラムが区画に残らない（ファイルで省いた終わりの 00h も書く）
+assert.deepEqual([...core.dump(0x100 + code.length, 0x20 - code.length)], Array(0x20 - code.length).fill(0), ".g850 の区画の残り");
 assert.deepEqual(core.dump(word(0x79e1) + 1, lines.length), lines, ".g850 の BASIC");
 assert.equal(core.dump(0x120, 1)[0], 42, "RUN で BASIC が動いた");
 console.log(".g850 ok");

@@ -9,6 +9,7 @@
 //   8  機械語のバイト数       2 バイト（0100h から書く。領域の終わりの 00h は省いてある）
 //  10  BASIC のバイト数       2 バイト（RAM の形の行：行番号（上の桁が先）、長さ、中身、0Dh。終わりの FFh はない）
 //  12  機械語、続けて BASIC の行
+import { hex4 } from "./core.js";
 
 /** 形式の版。 */
 const Version = 1;
@@ -37,8 +38,9 @@ function countLines(b) {
 /**
  * .g850 ファイルを読む。
  * @param {Uint8Array} data ファイルの中身。
- * @returns {{family: number, areaSize: number, code: Uint8Array, basic: Uint8Array, lines: number}}
- * @throws {Error} .g850 の形でないとき（message は理由を表す短い英語：mark・version・family・length・area・lines）。
+ * @returns {{family: number, areaSize: number, area: Uint8Array, basic: Uint8Array, lines: number}} area は機械語の区画の中身
+ *   （省いた終わりの 00h を足した、区画の大きさ。前の中身を残さないよう、区画は全部書く）。
+ * @throws {Error} .g850 の形でないとき（message は理由を表す短い英語：mark・version・family・length・area・lines・empty）。
  */
 export function parsePackage(data) {
   const get = at => data[at] | (data[at + 1] << 8);
@@ -50,8 +52,22 @@ export function parsePackage(data) {
     basicLength = get(10);
   if (Header + codeLength + basicLength !== data.length) throw new Error("length");
   if (codeLength > areaSize || 0x100 + areaSize > 0x7700) throw new Error("area");
+  if (!areaSize && !basicLength) throw new Error("empty"); // PC 版も、区画も BASIC もなければ作らない
   const basic = data.slice(Header + codeLength),
     lines = countLines(basic);
   if (lines < 0) throw new Error("lines");
-  return { family: data[5], areaSize, code: data.slice(Header, Header + codeLength), basic, lines };
+  const area = new Uint8Array(areaSize);
+  area.set(data.subarray(Header, Header + codeLength));
+  return { family: data[5], areaSize, area, basic, lines };
+}
+
+/**
+ * .g850 を実行する命令。BASIC の行があれば RUN、なければ機械語を CALL する。区画がすべて 00h なら呼ばない（PC 版と同じ）。
+ * @param {{area: Uint8Array, basic: Uint8Array}} pkg parsePackage() の結果。
+ * @param {number} at CALL する番地。
+ * @returns {string | null} 打つ命令（改行なし）。実行するものがなければ null。
+ */
+export function runCommand(pkg, at) {
+  if (pkg.basic.length) return "RUN";
+  return pkg.area.some(b => b) ? `CALL &H${hex4(at)}` : null;
 }

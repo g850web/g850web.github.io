@@ -377,14 +377,14 @@
           インテル HEX（.hex・.ihx）か、機械語をそのまま並べたファイル（.bin など）を RAM に置き、機械語モニタに入ります。機械語の区画（モニタの
           USER）が足りなければ広げます。ROM を使っているときは、動いているプログラムを止め、純正のモニタにキーで MON・USER・G を打ちます。
           .g850（PC 版の「ステータス保存」で作る、機械語の区画と BASIC のプログラム）は、BASIC のプログラムを替えて区画を広げ、BASIC
-          に戻ります（番地の欄は使わず、実行は BASIC があれば RUN、なければ CALL &amp;H100）。
+          に戻ります（置く番地は使わず、実行は BASIC があれば RUN、なければ実行する番地を CALL。空なら 0100h）。
         </p>
         <p lang="en">
           Puts an Intel HEX file (.hex, .ihx) or a raw file of machine code (.bin and others) into RAM and enters the
           machine-code monitor. The machine-code area (USER in the monitor) grows if it is too small. With a ROM, it stops
           the running program and types MON, USER and G into the monitor of the ROM. A .g850 file (the machine-code area
           and the BASIC program, made by "Save state" of the PC version) takes the place of the BASIC program, widens the
-          area and goes back to BASIC (the addresses are not used; it is run with RUN when it has BASIC, else CALL &amp;H100).
+          area and goes back to BASIC (the load address is not used; it is run with RUN when it has BASIC, else with CALL at the run address, 0100h when empty).
         </p>
         <p>
           <label

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // 本体のキーの名前とキーコード、キー入力の待ち行列。Windows 版の Keyboard.cs と KeyInput.cs にあたる。
+import { CpuHz } from "./core.js";
 
 /**
  * キーの名前（添字がキーコード。g800 のキー番号 GKEY_* の順。0 は使わない。1〜80 が行列、81 が ON/BREAK、82 が SHIFT）。
@@ -205,7 +206,7 @@ export class KeyInput {
     const core = this.getCore();
     if (!core) return Promise.resolve(false);
     return new Promise(resolve => {
-      let left = Math.ceil((seconds * 8000000) / PollCycles);
+      let left = Math.ceil((seconds * CpuHz) / PollCycles);
       this.queue.push({
         check: () => {
           const ok = this.getCore() === core && !!test(core);

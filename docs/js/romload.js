@@ -48,14 +48,14 @@ export async function romLoad(input, parts, run) {
 /**
  * ROM を使っているとき、.g850（package.js の parsePackage() の結果）を読み込む。ON/BRK・CLS・BASIC で BASIC に戻し、
  * BASIC の行があれば今のプログラムと替え（Windows 版の BasicImage.Place と同じく RAM に直接）、機械語の区画が保存した
- * ときの大きさに足りなければ純正のモニタで USER を打って広げ（ROM がプログラムを後ろへずらす）、機械語を 0100h から書く。
- * run なら、BASIC の行があれば RUN、なければ CALL &H100 を打つ。足りなければ何も変えない。
+ * ときの大きさに足りなければ純正のモニタで USER を打って広げ（ROM がプログラムを後ろへずらす）、区画を 0100h から全部書く。
+ * command があれば（RUN や CALL &H…）、BASIC の RUN モードで打つ。足りなければ何も変えない。
  * @param {import("./keyboard.js").KeyInput} input キー入力の待ち行列。
- * @param {{areaSize: number, code: Uint8Array, basic: Uint8Array}} pkg
- * @param {boolean} run 読み込んだら実行するか。
+ * @param {{areaSize: number, area: Uint8Array, basic: Uint8Array}} pkg
+ * @param {string | null} command 読み込んだら打つ命令（実行しないなら null）。
  * @returns {Promise<"off" | "busy" | "memory" | null>} 置けなかった理由。置けたら null。
  */
-export async function romLoadPackage(input, pkg, run) {
+export async function romLoadPackage(input, pkg, command) {
   const core = input.getCore();
   if (!core) return "off";
   input.clear();
@@ -84,11 +84,11 @@ export async function romLoadPackage(input, pkg, run) {
     input.tap(Codes.BASIC); // モニタから BASIC の RUN モードへ
     if (!(await input.when(c => c.symbols() & RunPro, 3))) return "busy";
   }
-  if (pkg.code.length) core.write(0x100, pkg.code);
-  if (run) {
+  if (pkg.areaSize) core.write(0x100, pkg.area); // ROM がずらした前のプログラムを区画に残さない
+  if (command) {
     if (!(core.symbols() & 1)) input.tap(Codes.BASIC); // PRO なら RUN モードへ
     input.tap(Codes.CLS);
-    input.paste(pkg.basic.length ? "RUN\n" : "CALL &H100\n");
+    input.paste(`${command}\n`);
   }
   return null;
 }

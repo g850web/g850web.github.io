@@ -160,7 +160,7 @@ If the machine-code area (`USER` in the monitor) is too small, it grows first; t
 
 With your own ROM, a running BASIC program is stopped with ON/BRK, and `MON`, `USER` and `G` are typed into the ROM's monitor as key presses (they show on the screen as typed). The area only grows; it never shrinks. If a machine-code program is running and does not stop, loading fails: press RESET and try again.
 
-A `.g850` file made by "Save state" of the PC version of the emulator (the machine-code area and the BASIC program together) loads with the same button. It takes the place of the BASIC program, widens the machine-code area to the size it had when saved, puts the code in and goes back to BASIC (the addresses are not used). With "Run it after loading" ticked, `RUN` is typed when it has BASIC, else `CALL &H100`. Only files made on a PC-G850 series ROM load.
+A `.g850` file made by "Save state" of the PC version of the emulator (the machine-code area and the BASIC program together) loads with the same button. It takes the place of the BASIC program, widens the machine-code area to the size it had when saved, puts the code in and goes back to BASIC (the load address is not used). With "Run it after loading" ticked, `RUN` is typed when it has BASIC, else `CALL` at the run address (0100h when empty; not when the machine-code area is all 00h). Only files made on a PC-G850 series ROM load.
 
 ## Views
 

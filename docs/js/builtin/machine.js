@@ -291,9 +291,9 @@ export class BuiltinCore extends Core {
   }
   /**
    * .g850 を読み込む（package.js の parsePackage() の結果）：BASIC の行があれば今のプログラムと替え、機械語の区画が
-   * 保存したときの大きさに足りなければ広げ（モニタの USER と同じ）、機械語を 0100h から置いて、BASIC の RUN モードに
+   * 保存したときの大きさに足りなければ広げ（モニタの USER と同じ）、区画を 0100h から全部書いて、BASIC の RUN モードに
    * 戻る。実行はしない（呼ぶ側が RUN や CALL を打つ）。足りなければ何も変えない。
-   * @param {{areaSize: number, code: Uint8Array, basic: Uint8Array}} pkg
+   * @param {{areaSize: number, area: Uint8Array, basic: Uint8Array}} pkg
    * @returns {"off" | "memory" | null} 置けなかった理由（電源が切れている、入りきらない）。置けたら null。
    */
   loadPackage(pkg) {
@@ -306,7 +306,7 @@ export class BuiltinCore extends Core {
     if (grow + longer > program.free) return "memory";
     if (pkg.basic.length) program.replace(pkg.basic);
     if (grow && !monitor.reserve(need)) return "memory";
-    if (pkg.code.length) this.store(UserStart, pkg.code);
+    this.store(UserStart, pkg.area); // ずらした前のプログラムを区画に残さない
     basic.forgetPlaces();
     basic.view.current = null;
     basic.mode = Mode.Run;

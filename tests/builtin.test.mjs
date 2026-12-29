@@ -6,7 +6,7 @@ import { KeyInput, Codes } from "../docs/js/keyboard.js";
 import { BuiltinCore } from "../docs/js/builtin/machine.js";
 import { R } from "../docs/js/builtin/cpu.js";
 import { parseHex } from "../docs/js/builtin/monitor.js";
-import { parsePackage } from "../docs/js/package.js";
+import { parsePackage, runCommand } from "../docs/js/package.js";
 
 let failed = false;
 /**
@@ -406,6 +406,18 @@ try {
   refused = error.message;
 }
 check(".g850：切れたファイルは断る", refused, "length");
+refused = "";
+try {
+  parsePackage(g850(0, [], []));
+} catch (error) {
+  refused = error.message;
+}
+check(".g850：区画も BASIC もないファイルは断る", refused, "empty");
+check(".g850：実行の命令", [
+  runCommand(parsePackage(file), 0x100),
+  runCommand(parsePackage(g850(0x20, pkgCode, [])), 0x102),
+  runCommand(parsePackage(g850(0x20, [], [])), 0x100),
+], ["RUN", "CALL &H0102", null]);
 check(".g850：読む", (({ areaSize, lines }) => ({ areaSize, lines }))(parsePackage(file)), { areaSize: 0x20, lines: 2 });
 type("NEW\n10 PRINT 0\n");
 mode("RUN");
@@ -418,6 +430,8 @@ input.clear();
 type("RUN\n");
 // 機械語の B は 0 行 0 桁（DE を決めずに呼ぶので）、そのあと BASIC が 42 を出す。
 check(".g850：区画を広げ、機械語と BASIC が動く", [layout()[0], rows().slice(0, 4)], [0x120, ["BUN MODE", "RUN", "                     42.", ">"]]);
+// ずらした前のプログラムが区画に残らない（ファイルで省いた終わりの 00h も書く）
+check(".g850：区画の残りは 0", [...core.read(0x100 + pkgCode.length, 0x20 - pkgCode.length)].some(b => b), false);
 
 if (failed) process.exit(1);
 console.log("all ok");

@@ -2,7 +2,7 @@
 // 機械語・.g850 を読み込む画面（dlgLoad）。区画を取るのは、ROM なしなら内蔵の本体のモニタ、ROM ありなら純正のモニタ（romload.js）。
 import { hex4, parseHex } from "../builtin/monitor.js";
 import { tr } from "../lang.js";
-import { parsePackage } from "../package.js";
+import { parsePackage, runCommand } from "../package.js";
 import { romLoad, romLoadPackage } from "../romload.js";
 import { $, onClick } from "./dom.js";
 import { app, input } from "./machine.js";
@@ -85,15 +85,16 @@ onClick("loadGo", async () => {
 });
 
 /**
- * .g850（機械語の区画と BASIC のプログラム。package.js）を読み込む。番地の欄は使わない。「読み込んだら実行する」なら、
- * BASIC の行があれば RUN、なければ CALL &H100 を打つ。
+ * .g850（機械語の区画と BASIC のプログラム。package.js）を読み込む。置く番地の欄は使わない。「読み込んだら実行する」なら、
+ * BASIC の行があれば RUN、なければ実行する番地（空なら 0100h）を CALL する（区画がすべて 00h なら呼ばない）。
  * @param {string} name ファイルの名前。
  * @param {Uint8Array} bytes ファイルの中身。
  * @param {(text: string) => void} say 画面に理由を出す。
  */
 async function loadPackage(name, bytes, say) {
   const core = app.core,
-    run = $("loadRun").checked;
+    runAt = address($("loadRunAt").value);
+  if (Number.isNaN(runAt)) return say(tr("番地は 16 進の 4 桁までで書いてください。", "Write addresses in hexadecimal, up to 4 digits."));
   let pkg;
   try {
     pkg = parsePackage(bytes);
@@ -102,17 +103,18 @@ async function loadPackage(name, bytes, say) {
   }
   if (pkg.family !== 0)
     return say(tr("PC-G850 系でない機種の ROM で作られた .g850 です。", "This .g850 was made on a ROM of another family than the PC-G850 series."));
+  const command = $("loadRun").checked ? runCommand(pkg, runAt ?? 0x100) : null;
   let problem;
   if (!core.builtin) {
     say(tr("ROM に打っています…", "Typing into the ROM..."));
     $("loadGo").disabled = true;
-    problem = await romLoadPackage(input, pkg, run).finally(() => ($("loadGo").disabled = false));
+    problem = await romLoadPackage(input, pkg, command).finally(() => ($("loadGo").disabled = false));
     say("");
   } else {
     problem = core.loadPackage(pkg);
     if (!problem) {
       input.clear();
-      if (run) input.paste(pkg.basic.length ? "RUN\n" : "CALL &H100\n");
+      if (command) input.paste(`${command}\n`);
     }
   }
   if (problem) return say(reasons()[problem]);
