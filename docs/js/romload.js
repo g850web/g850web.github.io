@@ -15,6 +15,17 @@ const word = (core, at) => {
 };
 
 /**
+ * 待ち行列を捨て、ON/BRK・CLS・BASIC を打って BASIC（RUN か PRO）に戻す（プログラムやエラーの表示も止まる）。
+ * @param {import("./keyboard.js").KeyInput} input キー入力の待ち行列。
+ * @returns {Promise<boolean>} RUN か PRO の表示が点いたら true。3 秒たっても点かなければ false。
+ */
+function toBasic(input) {
+  input.clear();
+  for (const key of ["ON/BRK", "CLS", "BASIC"]) input.tap(Codes[key]);
+  return input.when(c => c.symbols() & RunPro, 3);
+}
+
+/**
  * ROM の機械語モニタで機械語を読み込む。ON/BRK・CLS・BASIC で BASIC に戻し（プログラムやエラーの表示も止まる）、MON で
  * モニタに入る。区画が足りなければ USER で広げ（ROM がプログラムなどを動かす）、足りていれば USER で区画を出すだけ。
  * そのあと RAM に書き、run があれば G で呼ぶ。キーは待ち行列に入れるので、画面には打ったときと同じに出る。
@@ -32,9 +43,7 @@ export async function romLoad(input, parts, run) {
   const low = Math.min(...used.map(p => p.at)),
     high = Math.max(...used.map(p => p.at + p.data.length - 1));
   if (low < 0x100 || high > 0x7fff) return "range";
-  input.clear();
-  for (const key of ["ON/BRK", "CLS", "BASIC"]) input.tap(Codes[key]);
-  if (!(await input.when(c => c.symbols() & RunPro, 3))) return "busy";
+  if (!(await toBasic(input))) return "busy";
   input.paste("MON\n");
   if (!(await input.when(c => !(c.symbols() & RunPro), 3))) return "busy";
   input.paste(word(core, UserEnd) - 1 < high ? `USER${hex4(high)}\n` : "USER\n");
@@ -58,9 +67,7 @@ export async function romLoad(input, parts, run) {
 export async function romLoadPackage(input, pkg, command) {
   const core = input.getCore();
   if (!core) return "off";
-  input.clear();
-  for (const key of ["ON/BRK", "CLS", "BASIC"]) input.tap(Codes[key]);
-  if (!(await input.when(c => c.symbols() & RunPro, 3))) return "busy";
+  if (!(await toBasic(input))) return "busy";
   // BASIC の区画：79E1h が指す FFh の次から、79E3h が指す FFh まで。空きは 79FCh（変数の下の端）まで、ROM の作業の分を残す。
   const start = word(core, 0x79e1) + 1,
     end = word(core, 0x79e3),
