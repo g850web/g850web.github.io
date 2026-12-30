@@ -1,5 +1,7 @@
 # PC-G850 Web Emulator PokeComG850Web
 
+![PokeComG850Web logo](images/g850web_logo.gif)
+
 [日本語](README.md)
 
 An emulator of the SHARP PC-G850 series pocket computers that runs in the browser, on PCs and phones.

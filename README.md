@@ -1,5 +1,7 @@
 # PC-G850 Web エミュレータ PokeComG850Web
 
+![PokeComG850Web のロゴ](images/g850web_logo.gif)
+
 [English](README_en.md)
 
 SHARP のポケットコンピュータ PC-G850 シリーズを、ブラウザで動かすエミュレータです。PC でもスマホでも動きます。
