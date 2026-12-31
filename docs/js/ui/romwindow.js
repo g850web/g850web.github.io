@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // 使う ROM と外観を選ぶ画面（dlgRom）と、選んだ ROM の読み込み。
-import { isG850Rom } from "../core.js";
+import { romFamily, suggestedAppearance } from "../core.js";
 import { tr } from "../lang.js";
+import { Appearances, family } from "../layout.js";
 import * as store from "../store.js";
 import { $, onClick } from "./dom.js";
-import { Appearances, app, screen } from "./machine.js";
+import { app, screen } from "./machine.js";
+import { layout } from "./view.js";
 import { saveState } from "./saving.js";
 import { params } from "./urlprogram.js";
 
@@ -31,12 +33,22 @@ function restartWithRom() {
 }
 
 /**
- * 外観を、前に選んだものにする（選んでいなければ PC-G850V）。
+ * 外観を保存する名前（系統ごと。PC-G850 系は前の版と同じ名前）。
+ * @param {string} look layout.js の系統。
+ */
+const appearanceKey = look => (look === "G850" ? "appearance" : `appearance-${look}`);
+
+/**
+ * 本体の系統の外観にし、前に選んだもの（選んでいなければ ROM に合うもの）にする。app.core を作ってから呼ぶ。
+ * 系統が変わってケースの絵の形が変わったら、表示を並べ直す。
  * @returns {Promise<void>}
  */
 export async function openAppearance() {
-  const saved = await store.get("appearance");
-  screen.setModel(Appearances.includes(saved) ? saved : "PC-G850V");
+  const look = app.core?.look ?? "G850",
+    saved = await store.get(appearanceKey(look)),
+    model = Appearances[look].includes(saved) ? saved : app.rom ? suggestedAppearance(app.rom.bytes) : "PC-G850V";
+  if (screen.setModel(model, look)) layout();
+  $("appearance").replaceChildren(...Appearances[look].map(name => new Option(name, name)));
 }
 
 /** ROM の画面を出す。 */
@@ -68,10 +80,11 @@ $("romFile").addEventListener("change", async () => {
   const file = $("romFile").files[0];
   if (!file) return;
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (!isG850Rom(bytes)) {
+  const look = romFamily(bytes);
+  if (!look) {
     $("romMsg").textContent = tr(
-      "PC-G850 系（PC-G850・G850S・G850V・G850VS）の ROM ファイルを選んでください（16KB の頁を並べたもの。先頭に 64 バイトの RAM 初期値が付いていてもよい）。",
-      "Choose a ROM file of the PC-G850 series (PC-G850, G850S, G850V, G850VS): 16KB pages in order, optionally with the 64-byte RAM image in front.",
+      "PC-G850 系・PC-E200 系（PC-E200・E220・G801・G802・G811 など）・PC-G813・PC-G815 の ROM ファイルを選んでください（16KB の頁を並べたもの。先頭に 64 バイトの RAM 初期値が付いていてもよい）。",
+      "Choose a ROM file of the PC-G850 series, PC-E200 series (PC-E200, E220, G801, G802, G811 ...), PC-G813 or PC-G815: 16KB pages in order, optionally with the 64-byte RAM image in front.",
     );
     return;
   }
@@ -84,6 +97,8 @@ $("romFile").addEventListener("change", async () => {
     return;
   }
   await store.set("romChoice", "own");
+  // PC-E200 系・G815 の外観は ROM ごとに合うものが違う（E220、G802 など）ので、新しい ROM では選び直しにする。
+  if (look !== "G850") await store.remove(appearanceKey(look === "G813" ? "E200" : look));
   restartWithRom();
 });
 
@@ -101,7 +116,7 @@ onClick("romUseBuiltin", async () => {
 
 $("appearance").addEventListener("change", () => {
   screen.setModel($("appearance").value);
-  store.set("appearance", screen.model);
+  store.set(appearanceKey(family), screen.model);
 });
 
 onClick("romForget", async () => {

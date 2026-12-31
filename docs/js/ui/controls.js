@@ -124,7 +124,10 @@ window.addEventListener("keydown", e => {
     return;
   }
   // 割り当てのあるキー（「キーの割り当て」で変えられる）。テンキーの Enter などは key の名前で見つかる。
-  const bound = bindingCodes(bindings.keys[e.code] || bindings.keys[e.key]);
+  let binding = bindings.keys[e.code] || bindings.keys[e.key];
+  // PC-E220 は DEL が G850 の CONST の位置のキー（Windows 版の Keyboard.Delete と同じ）。
+  if (e.code === "Delete" && binding === "SHIFT+INS" && app.core?.powerOnSqrt) binding = "CONST";
+  const bound = bindingCodes(binding);
   if (bound) {
     e.preventDefault();
     if (e.repeat) return;
@@ -137,7 +140,7 @@ window.addEventListener("keydown", e => {
     e.preventDefault();
     if (e.repeat) return;
     releasePcShift(); // 文字が SHIFT の有無を表している（Shift＋Q は Q で、本体の SHIFT＋Q の ! ではない）
-    const key = characterKey(e.key);
+    const key = characterKey(e.key, app.core);
     if (key) input.hold(keySource(e), key.code, key.modifier);
     else
       notify(

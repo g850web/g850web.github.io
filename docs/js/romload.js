@@ -15,7 +15,7 @@ const word = (core, at) => {
 };
 
 /**
- * 待ち行列を捨て、ON/BRK・CLS・BASIC を打って BASIC（RUN か PRO）に戻す（プログラムやエラーの表示も止まる）。
+ * 待ち行列を捨て、ON/BRK・CLS・BASIC（core.basicKey）を打って BASIC（RUN か PRO）に戻す（プログラムやエラーの表示も止まる）。
  * RAM がまだ空（機械語の区画の終わりが 0100h より前）なら、ROM は初めての起動の「MEMORY CLEAR O.K.?」を聞いて
  * いるので、先に Y で答える（消して困るものはない。N では RAM が空のままになる）。
  * @param {import("./keyboard.js").KeyInput} input キー入力の待ち行列。
@@ -24,7 +24,7 @@ const word = (core, at) => {
 function toBasic(input) {
   input.clear();
   if (word(input.getCore(), UserEnd) < 0x100) input.tap(Codes.Y);
-  for (const key of ["ON/BRK", "CLS", "BASIC"]) input.tap(Codes[key]);
+  for (const key of ["ON/BRK", "CLS", input.getCore().basicKey]) input.tap(Codes[key]); // PC-E220 は TEXT の位置
   return input.when(c => c.symbols() & RunPro, 3);
 }
 
@@ -56,7 +56,7 @@ export async function romReserve(input, size) {
   if (word(core, UserEnd) - 1 >= end) return null;
   const problem = await toMonitor(input, end);
   if (problem) return problem;
-  input.tap(Codes.BASIC); // モニタから BASIC の RUN モードへ
+  input.tap(Codes[core.basicKey]); // モニタから BASIC の RUN モードへ
   return (await input.when(c => c.symbols() & RunPro, 3)) ? null : "busy";
 }
 
@@ -70,7 +70,7 @@ export async function typeCommand(input, command) {
   const core = input.getCore();
   if (!core) return "off";
   if (!(await toBasic(input))) return "busy";
-  if (!(core.symbols() & 1)) input.tap(Codes.BASIC); // PRO なら RUN モードへ
+  if (!(core.symbols() & 1)) input.tap(Codes[core.basicKey]); // PRO なら RUN モードへ
   input.tap(Codes.CLS);
   input.paste(`${command}\n`);
   return null;
@@ -138,7 +138,7 @@ export async function romLoadPackage(input, pkg, command) {
   }
   if (pkg.areaSize) core.write(0x100, pkg.area); // ROM がずらした前のプログラムを区画に残さない
   if (command) {
-    if (!(core.symbols() & 1)) input.tap(Codes.BASIC); // PRO なら RUN モードへ
+    if (!(core.symbols() & 1)) input.tap(Codes[core.basicKey]); // PRO なら RUN モードへ
     input.tap(Codes.CLS);
     input.paste(`${command}\n`);
   }

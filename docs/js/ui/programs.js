@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // プログラムの読み込みと、もう一度の実行を始める（手順は ../loader.js）。
-import { CpuHz, hex4 } from "../core.js";
+import { hex4 } from "../core.js";
 import { tr } from "../lang.js";
 import { planLoad, reason, reserveArea } from "../loader.js";
 import { typeCommand } from "../romload.js";
@@ -19,7 +19,7 @@ import { resume } from "./toolbar.js";
  */
 export function planProgram(name, bytes, options) {
   if (bytes.length > MaxProgramBytes) throw new TooLarge();
-  return planLoad(name, bytes, options);
+  return planLoad(name, bytes, { ...options, core: app.core });
 }
 
 /**
@@ -43,7 +43,7 @@ async function busy(work) {
   resume();
   try {
     // 内蔵の本体は、動き始めた最初の命令で RAM を用意する。ROM はキーを受けるまでに 1.5 秒ほどかかる。
-    await input.when(c => c.cycles > (c.builtin ? 0 : CpuHz * 1.5), 3);
+    await input.when(c => c.cycles > (c.builtin ? 0 : c.clockHz * 1.5), 3);
     return await work();
   } finally {
     app.loading = false;

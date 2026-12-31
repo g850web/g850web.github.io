@@ -55,7 +55,7 @@ export class Recorder {
   start(screen, sound) {
     const canvas = document.createElement("canvas");
     this.source = screen;
-    this.screen = new Screen(canvas, screen.keys, screen.model);
+    this.screen = new Screen(canvas, screen.model);
     this.screen.background = Background;
     this.fit();
     this.screen.draw();

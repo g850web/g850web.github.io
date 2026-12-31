@@ -8,7 +8,7 @@ import { Codes, Names } from "./keyboard.js";
 
 /**
  * PC のキー（KeyboardEvent.code。F1 や矢印など、文字でないキーは key と同じ名前）→ 割り当て。初めの設定
- * （Windows 版と同じ）。DEL（カーソルの所を消す）は SHIFT+INS。
+ * （Windows 版と同じ）。DEL（カーソルの所を消す）は SHIFT+INS（PC-E220 では ui/controls.js が CONST にする）。
  */
 export const DefaultKeyMap = {
   Escape: "ON/BRK",

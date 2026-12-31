@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // 「URL・QR コードで共有」の画面（dlgShare）。X に投稿するところは xwindow.js にある。
 import { areaSize, programBytes } from "../basicfile.js";
-import { hex4 } from "../core.js";
+import { PackageFamilies, hex4 } from "../core.js";
 import { tr } from "../lang.js";
 import { planLoad } from "../loader.js";
 import { makePackage } from "../package.js";
@@ -60,7 +60,7 @@ function listShareChoices(pasted) {
         `いま本体の RAM にある BASIC のプログラム（${ram.length}バイト）`,
         `The BASIC program in RAM now (${ram.length} bytes)`,
       ),
-      program: { name: "RAM.G850", bytes: makePackage(new Uint8Array(0), ram), url: null, options: { run: true } },
+      program: { name: "RAM.G850", bytes: makePackage(new Uint8Array(0), ram, PackageFamilies.indexOf(app.core.family)), url: null, options: { run: true } },
     });
   choices.push({
     id: "none",
@@ -143,7 +143,7 @@ function shareChosen(choice) {
   const program = choice?.program;
   let plan = null;
   try {
-    plan = program && planLoad(program.name, program.bytes, { ...program.options, call: null });
+    plan = program && planLoad(program.name, program.bytes, { ...program.options, call: null, core: app.core });
   } catch {}
   const machine = plan?.call != null;
   $("shareCall").disabled = !machine;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// PC-G850 系のケース、キー、液晶のガラスと表示シンボルを canvas に描く（Windows 版の PocketView.cs の G850 系の部分）。
-// 何をどこに描くかは layout.js にある。座標はケースの絵の単位（幅 800、高さ 400）。
+// 本体のケース、キー、液晶のガラスと表示シンボルを canvas に描く（Windows 版の PocketView.cs の、PC-G850 系・PC-E200 系・
+// PC-G815 の部分。G813 の本体は描かない）。何をどこに描くかは layout.js にある。座標はケースの絵の単位（layout.js の X・Y）。
 import {
   Black,
   DotRegion,
@@ -22,6 +22,7 @@ import {
   Y,
   bodyColors,
   css,
+  family,
   mix,
   rgb,
 } from "./layout.js";
@@ -30,7 +31,10 @@ import {
 // Windows の書体、次に macOS・Linux・Android のもの（Windows 版の Paint.cs の並び）。
 const Latin = 'Arial,"Liberation Sans",Helvetica,Roboto,sans-serif',
   Narrow = '"Arial Narrow","Liberation Sans Narrow","Roboto Condensed","Helvetica Neue",Arial,sans-serif',
-  Kana = '"Yu Gothic UI","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP",sans-serif';
+  Kana = '"Yu Gothic UI","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP",sans-serif',
+  // ロゴの書体（Windows 版の Paint.Heavy・Gothic）。
+  Heavy = '"Arial Black","Liberation Sans",Arial,sans-serif',
+  Gothic = '"Century Gothic","URW Gothic","TeX Gyre Adventor",Arial,sans-serif';
 
 /**
  * 日本語の文字を含むか。
@@ -355,17 +359,299 @@ function drawGraphicLogo(g, x, y, w, h, colour) {
   g.restore();
 }
 
+/**
+ * SHARP のロゴを範囲いっぱいに塗る。
+ * @param {CanvasRenderingContext2D} g 描く先。
+ * @param {{x: number, y: number, w: number, h: number}} area 範囲。
+ * @param {object} [colour=White] 色。
+ */
+function drawSharp(g, area, colour = White) {
+  sharpPath2D ??= new Path2D(SharpPath);
+  g.save();
+  g.translate(area.x, area.y);
+  g.scale(area.w / SharpWidth, area.h / 100);
+  g.fillStyle = css(colour);
+  g.fill(sharpPath2D, "evenodd");
+  g.restore();
+}
+
 // ---- ケース ------------------------------------------------------------------------------------
 /**
  * ケース全体（キーを含む）を描く。液晶のガラスとドットは描かない（drawGlass・drawSymbols と lcd.js が描く）。
  * @param {CanvasRenderingContext2D} g 描く先（ケースの絵の単位で描けるよう変換を設定しておく）。
- * @param {object[]} keys keysG850() のキー。
- * @param {string} model 外観（"PC-G850"・"PC-G850S"・"PC-G850V"・"PC-G850VS"）。
+ * @param {object[]} keys keysOf() のキー。
+ * @param {string} model 外観（layout.js の Appearances のどれか）。
  */
 export function drawCase(g, keys, model) {
-  drawBody(g, model);
+  if (family === "E200") drawBodyE200(g, model);
+  else if (family === "G815") drawBodyG815(g, model);
+  else drawBody(g, model);
   drawTransportFrame(g);
-  for (const k of keys) drawKey(g, k, false);
+  for (const k of keys) drawKey(g, k, false, true, model);
+}
+
+/**
+ * 外形を塗り、縁を引く（角ごとの丸み）。塗る前に clip したいときは、そのあとで呼ぶ側が描く。
+ * @param {CanvasRenderingContext2D} g 描く先。
+ * @param {{x: number, y: number, w: number, h: number}} face 範囲。
+ * @param {number | number[]} corners 角の丸み。
+ * @param {object} top 上の色。
+ * @param {object} bottom 下の色。
+ * @param {(g: CanvasRenderingContext2D) => void} inside 外形の中だけに描くもの。
+ */
+function shell(g, face, corners, top, bottom, inside) {
+  roundRect(g, face, corners);
+  g.fillStyle = gradient(g, face, top, bottom);
+  g.fill();
+  g.save();
+  roundRect(g, face, corners);
+  g.clip();
+  inside(g);
+  g.restore();
+  roundRect(g, face, corners);
+  g.strokeStyle = "rgba(0,0,0,0.67)";
+  g.lineWidth = 1.4;
+  g.stroke();
+}
+
+/**
+ * 四角を塗り、縁を引く。
+ * @param {CanvasRenderingContext2D} g 描く先。
+ * @param {{x: number, y: number, w: number, h: number}} r 範囲。
+ * @param {number | number[]} radius 角の丸み。
+ * @param {string | CanvasGradient | null} fill 塗る色（null なら塗らない）。
+ * @param {string | null} stroke 縁の色（null なら引かない）。
+ * @param {number} [width=1] 縁の太さ。
+ */
+function box(g, r, radius, fill, stroke, width = 1) {
+  roundRect(g, r, radius);
+  if (fill) {
+    g.fillStyle = fill;
+    g.fill();
+  }
+  if (stroke) {
+    g.strokeStyle = stroke;
+    g.lineWidth = width;
+    g.stroke();
+  }
+}
+
+/**
+ * 文字を縦に（下から上へ読む向きで）中心 (x, y) に描く（Windows 版の Paint.Vertical）。
+ * @param {CanvasRenderingContext2D} g 描く先。
+ * @param {string} s 文字列。
+ * @param {number} x 中心の x。
+ * @param {number} y 中心の y。
+ * @param {number} size 書体の大きさ。
+ * @param {object} colour 色。
+ */
+function vertical(g, s, x, y, size, colour) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(-Math.PI / 2);
+  keyText(g, s, { x: -size * 5, y: -size * 0.8, w: size * 10, h: size * 1.6 }, size, colour, false);
+  g.restore();
+}
+
+/**
+ * 桁の目盛り：5 桁ごとに数、間に点（G815 は数の下にも点）。
+ * @param {CanvasRenderingContext2D} g 描く先。
+ * @param {(col: number) => number} xOf 桁の中心の x（絵の単位）。
+ * @param {{y: number, h: number, size: number}} numbers 数の範囲の上と高さ、書体の大きさ（絵の単位）。
+ * @param {number} dotY 点の中心の y。
+ * @param {number} radius 点の半径。
+ * @param {object} colour 色。
+ * @param {number | null} [belowY=null] 5 桁ごとの、下の点の中心の y。
+ */
+function columnScale(g, xOf, numbers, dotY, radius, colour, belowY = null) {
+  g.fillStyle = css(colour);
+  for (let col = 0; col < 24; col++) {
+    const x = xOf(col);
+    if (col % 5 === 0) {
+      keyText(g, String(col), { x: x - numbers.h, y: numbers.y, w: numbers.h * 2, h: numbers.h }, numbers.size, colour, false);
+      if (belowY === null) continue;
+      g.fillStyle = css(colour);
+      circle(g, x, belowY, radius);
+    } else circle(g, x, dotY, radius);
+    g.fill();
+  }
+}
+
+/**
+ * E200 系の外観ごとの色：本体の上・下、ロゴの帯、ひだ、右のロゴ。E220 は黒、E200 は灰色（Windows 版の E200Colors）。
+ * @param {string} model 外観。
+ * @returns {object[]}
+ */
+const e200Colors = model =>
+  ({
+    "PC-E200": [rgb(128, 128, 126), rgb(96, 96, 95), rgb(125, 125, 123), rgb(150, 150, 148), rgb(224, 66, 56)],
+    "PC-G801": [rgb(114, 114, 113), rgb(86, 86, 86), rgb(112, 112, 111), rgb(132, 132, 131), rgb(226, 226, 222)],
+    "PC-G802": [rgb(52, 54, 60), rgb(30, 31, 36), rgb(36, 37, 42), rgb(140, 142, 150), rgb(206, 176, 100)],
+    "PC-G811": [rgb(52, 54, 60), rgb(30, 31, 36), rgb(36, 37, 42), rgb(140, 142, 150), rgb(124, 170, 222)],
+  })[model] ?? [rgb(56, 59, 68), rgb(32, 33, 39), rgb(44, 46, 54), rgb(150, 154, 164), rgb(204, 172, 142)];
+
+/**
+ * PC-E200・G801・G802・G811 か（E200 系で、印字が金色、SHIFT・2ndF がクリーム色、ON・OFF がくぼみに入るもの）。
+ * @param {string} model 外観。
+ * @returns {boolean}
+ */
+const goldE200 = model => ["PC-E200", "PC-G801", "PC-G802", "PC-G811"].includes(model);
+
+/**
+ * E200 系の本体（外形・ひだ・ロゴの帯・液晶の枠・ガラス・目盛り・行の目印）を描く。PC-E220 の写真の画素で測った
+ * （写真は少し斜めなので、外形は四角に直す）。
+ * @param {CanvasRenderingContext2D} g 描く先。
+ * @param {string} model 外観。
+ */
+function drawBodyE200(g, model) {
+  const [top, bottom, band, ribs, logo] = e200Colors(model),
+    grey = model === "PC-E200" || model === "PC-G801";
+  shell(g, P(28, 22, 1317, 608), [L(34), L(46), L(30), L(30)], top, bottom, g => {
+    // 上の縁のひだと、その下のロゴの帯。
+    const strip = P(108, 30, 1172, 27);
+    g.fillStyle = css(mix(band, Black, grey ? 0.12 : 0.3));
+    g.fillRect(strip.x, strip.y, strip.w, strip.h);
+    const rib = gradient(g, strip, ribs, mix(ribs, Black, grey ? 0.3 : 0.6));
+    g.strokeStyle = rib;
+    g.lineWidth = L(3.2);
+    g.beginPath();
+    for (let x = 111; x < 1278; x += 6.3) {
+      g.moveTo(X(x), strip.y + L(2));
+      g.lineTo(X(x), strip.y + strip.h - L(2));
+    }
+    g.stroke();
+    const logoBand = P(108, 57, 1172, 66);
+    g.fillStyle = css(band);
+    g.fillRect(logoBand.x, logoBand.y, logoBand.w, logoBand.h);
+    const right = logoBand.x + logoBand.w,
+      under = logoBand.y + logoBand.h;
+    lines(g, rgb(0, 0, 0, 0.67), L(2), [
+      [logoBand.x, logoBand.y],
+      [right, logoBand.y],
+    ]);
+    lines(g, rgb(255, 255, 255, 0.27), L(1.4), [
+      [logoBand.x, under],
+      [right, under],
+    ]);
+    // 下のケースへの段（ロゴの帯のすぐ下）。
+    lines(g, rgb(0, 0, 0, 0.59), L(2.4), [
+      [X(28), Y(126)],
+      [X(1345), Y(126)],
+    ]);
+    lines(g, rgb(255, 255, 255, 0.16), L(1.2), [
+      [X(28), Y(128.5)],
+      [X(1345), Y(128.5)],
+    ]);
+  });
+  // 印字：SHARP、型番、右のロゴ。
+  drawSharp(g, ltrb(X(138), Y(80), X(294), Y(101)));
+  lettering(g, "POCKET COMPUTER", X(324), X(484), Y(86), Y(97), White, { bold: false });
+  lettering(g, model, X(502), X(569), Y(86), Y(97), White, { bold: false });
+  if (model === "PC-E200")
+    lettering(g, "PROGRAM FILE", X(885), X(1258), Y(78), Y(106.4), logo, { family: Heavy });
+  else if (model === "PC-G801") {
+    const small = { family: Latin, bold: false };
+    lettering(g, "SCIENTIFIC  CALCULATIONS", X(1062.6), X(1224.1), Y(70), Y(77.4), logo, small);
+    lettering(g, "BASIC / CASL / TEXT  EDITOR", X(1062.6), X(1224.1), Y(81.4), Y(89), logo, small);
+    lettering(g, "MACHINE  LANGUAGE  MONITOR", X(1041.3), X(1224.1), Y(93.4), Y(101), logo, small);
+  } else if (model === "PC-G802" || model === "PC-G811")
+    lettering(g, "Assembler", X(941), X(1247), Y(76), Y(105), logo, { family: Gothic });
+  else lettering(g, "ENGINEER SOFTWARE & ASSEMBLER", X(769), X(1260), Y(79), Y(94), logo, { family: Gothic, bold: false });
+  // ガラスのまわりの暗い枠と、その左の 3 つの点。
+  box(g, Panel, L(14), "rgb(26,22,24)", "rgba(255,255,255,0.24)", L(1.4));
+  for (const y of [222, 248, 275]) {
+    const cx = X(67),
+      cy = Y(y),
+      r = L(4);
+    g.fillStyle = "rgb(14,14,16)";
+    circle(g, cx, cy, r);
+    g.fill();
+    g.strokeStyle = "rgba(255,255,255,0.27)";
+    g.lineWidth = L(1);
+    g.beginPath();
+    g.arc(cx, cy, r, (200 * Math.PI) / 180, (320 * Math.PI) / 180);
+    g.stroke();
+  }
+  drawGlassFrame(g);
+  // ガラスの上の桁の目盛り（5 桁ごとに数、間に点）と、4 行の横の目印。
+  const markColour = rgb(200, 200, 196);
+  columnScale(g, col => X(173 + col * 24.5 + 10.2), { y: Y(164), h: L(14), size: L(13) }, Y(172), L(2), markColour);
+  for (let row = 0; row < 4; row++) {
+    const y = Y(209 + 27.5 * row);
+    lines(g, rgb(200, 200, 196, 0.27), L(1), [
+      [X(114), y],
+      [X(143), y],
+    ]);
+    g.fillStyle = css(markColour);
+    g.fillRect(X(143), y - L(1.6), L(11), L(3.2));
+    g.fillRect(X(772), y - L(1.6), L(11), L(3.2));
+  }
+  // PC-E200 などの ON と OFF は、いっしょに暗いくぼみに入っている。
+  if (goldE200(model)) box(g, P(91, 372, 56, 110), L(6), "rgba(0,0,0,0.27)", "rgba(255,255,255,0.2)", L(1.2));
+  // RESET は穴の上に。くぼみの縁（x 147）にも A の印字にもかからない幅に収める。
+  keyText(g, "RESET", ltrb(X(148), Y(426), X(191), Y(442)), L(13), Print, false);
+}
+
+/**
+ * PC-G815 の本体（外形・黒いパネル・ロゴ・GRAPHIC・ガラス・目盛り・すき間・SYSTEM BUS のふた）を描く。
+ * @param {CanvasRenderingContext2D} g 描く先。
+ * @param {string} model 外観（"PC-G815"）。
+ */
+function drawBodyG815(g, model) {
+  shell(g, P(108, 478, 1582, 737), L(16), rgb(132, 136, 142), rgb(106, 110, 116), g => {
+    g.strokeStyle = "rgba(0,0,0,0.24)";
+    g.lineWidth = L(3);
+    g.beginPath();
+    for (let x = 125; x < 1680; x += 13) {
+      g.moveTo(X(x), Y(478));
+      g.lineTo(X(x), Y(484));
+    }
+    g.stroke();
+    lines(g, rgb(255, 255, 255, 0.24), L(2), [
+      [X(108), Y(488)],
+      [X(1690), Y(488)],
+    ]);
+  });
+  // 黒いパネル：印字、その下の明るい線、ガラス。
+  box(g, Panel, [0, L(14), L(14), 0], gradient(g, Panel, rgb(34, 34, 38), rgb(18, 18, 22)), "rgba(0,0,0,0.78)", L(2.4));
+  drawSharp(g, ltrb(X(215), Y(575), X(395), Y(605)));
+  const plate = rgb(236, 236, 236);
+  lettering(g, "POCKET COMPUTER", X(420), X(610), Y(570), Y(586), plate, { bold: false });
+  lettering(g, model, X(420), X(497), Y(589), Y(605), plate, { bold: false });
+  drawGraphicLogo(g, 722, 560, 256, 32, rgb(240, 244, 244));
+  lettering(g, "C-LANGUAGE", X(725), X(875), Y(594), Y(611), White);
+  lines(g, rgb(200, 196, 170), L(2.2), [
+    [X(135), Y(622)],
+    [X(1075), Y(622)],
+  ]);
+  drawGlassFrame(g);
+  columnScale(g, col => X(281 + col * 28.9 + 12), { y: Y(637), h: L(18), size: L(17) }, Y(647), L(2.5), rgb(220, 220, 216), Y(845));
+  g.fillStyle = "rgba(0,0,0,0.43)";
+  for (let x = 1398; x < 1575; x += 13) g.fillRect(X(x), Y(482), L(6), L(96));
+  // SYSTEM BUS のふたは G813（同じ本体）と同じ。
+  box(g, P(1631, 748, 63, 415), [L(10), L(4), L(4), L(10)], "rgb(100,104,110)", "rgba(0,0,0,0.59)", L(2));
+  vertical(g, "SYSTEM BUS", X(1662), Y(955), L(18), rgb(225, 228, 232));
+  vertical(g, "CONTRAST", X(1651), Y(655), L(13), rgb(200, 204, 210));
+  const thin = rgb(230, 230, 226);
+  g.strokeStyle = css(thin);
+  g.lineWidth = L(1.8);
+  for (const [bx, by] of [
+    [919, 1080],
+    [1304, 1143],
+    [1494, 1143],
+  ])
+    g.strokeRect(X(bx), Y(by), L(8), L(10));
+  lines(g, thin, L(1.8), [
+    [X(1484), Y(798)],
+    [X(1484), Y(810)],
+    [X(1494), Y(810)],
+  ]);
+  lines(g, thin, L(1.8), [
+    [X(1536), Y(810)],
+    [X(1546), Y(810)],
+    [X(1546), Y(798)],
+  ]);
+  keyText(g, "RESET", { x: X(248), y: Y(957), w: L(52), h: L(18) }, L(17), Print, false);
 }
 
 /**
@@ -436,14 +722,7 @@ function drawBody(g, model) {
   g.lineWidth = L(2.6);
   g.stroke();
   // 印字は PC-G850V で測った。ほかの型番も同じ字幅で描く。
-  sharpPath2D ??= new Path2D(SharpPath);
-  const logo = ltrb(X(160), Y(109.5), X(295), Y(129.5));
-  g.save();
-  g.translate(logo.x, logo.y);
-  g.scale(logo.w / SharpWidth, logo.h / 100);
-  g.fillStyle = css(White);
-  g.fill(sharpPath2D, "evenodd");
-  g.restore();
+  drawSharp(g, ltrb(X(160), Y(109.5), X(295), Y(129.5)));
   const plate = "POCKET COMPUTER " + model,
     ratio = inkWidth(g, plate) / inkWidth(g, "POCKET COMPUTER PC-G850V");
   lettering(g, plate, X(312), X(312) + L(205) * ratio, Y(120.5), Y(132), White, { bold: false });
@@ -496,10 +775,27 @@ function drawBody(g, model) {
 }
 
 /**
- * ◀ ▼ ▶ のキーを囲む「PLAY BACK」の枠（▼ は下だけ囲む）。
+ * ◀ ▶ のキーを囲む「PLAY BACK」の枠。G850 系は ◀ ▼ ▶ のまわりで、▼ は下だけ囲む。E200 系・G815 は上の線が文字のところで切れる。
  * @param {CanvasRenderingContext2D} g 描く先。
  */
 function drawTransportFrame(g) {
+  const open = (width, left, right, top, bottom, gapLeft, gapRight, text, size) => {
+    g.lineCap = "round";
+    lines(g, Print, L(width), [
+      [X(gapLeft), top],
+      [left, top],
+      [left, bottom],
+      [right, bottom],
+      [right, top],
+      [X(gapRight), top],
+    ]);
+    g.lineCap = "butt";
+    keyText(g, "PLAY BACK", text, L(size), Print, false);
+  };
+  if (family === "E200")
+    return open(2.2, X(659), X(776), Y(544), Y(600), 668, 767, { x: X(670), y: Y(536), w: X(765) - X(670), h: L(16) }, 15);
+  if (family === "G815")
+    return open(2.4, X(855), X(998), Y(1094), Y(1162), 866, 988, { x: X(868), y: Y(1084), w: X(986) - X(868), h: L(20) }, 19);
   const pts = [
     [562, 476],
     [615, 476],
@@ -524,6 +820,11 @@ const KeyColors = {
   [Style.Cls]: [rgb(236, 186, 186), rgb(198, 138, 140)],
   [Style.Number]: [rgb(70, 72, 74), rgb(30, 31, 33)],
 };
+// E200 系（PC-E220 の写真から）：灰色、緑、青、黒い文字のキー。
+KeyColors[Style.Grey] = KeyColors[Style.GreyBoxed] = [rgb(152, 156, 164), rgb(100, 104, 112)];
+KeyColors[Style.Green] = [rgb(104, 196, 170), rgb(32, 132, 106)];
+KeyColors[Style.Blue] = [rgb(96, 134, 214), rgb(40, 72, 160)];
+KeyColors[Style.Black] = [rgb(70, 72, 80), rgb(26, 27, 31)];
 const PlainColors = [rgb(84, 86, 90), rgb(40, 41, 44)],
   // カーソルまわりのキー（写真の面の平均は 116,122,124）。
   GreyColors = [rgb(126, 132, 134), rgb(86, 92, 95)];
@@ -533,7 +834,7 @@ const PlainColors = [rgb(84, 86, 90), rgb(40, 41, 44)],
  * @param {{id: string, x: number}} k キー。
  * @returns {boolean}
  */
-const mainReturn = k => k.id === "ENTER" && k.x < X(740);
+const mainReturn = k => family === "G850" && k.id === "ENTER" && k.x < X(740);
 /**
  * ↵ キーの上の細い部分の左端。
  * @param {{x: number}} r キーの面。
@@ -559,12 +860,14 @@ const MainMark = [38.5, 46.6, 16, 51.6, 59.7, 33.5, 44.75, 66.6, 26, 55.2],
 /**
  * キーを 1 つ描く（キーの上の印字を含む）。押したときに下がるのはキーだけ。
  * @param {CanvasRenderingContext2D} g 描く先。
- * @param {object} k キー（keysG850() の要素）。
+ * @param {object} k キー（keysOf() の要素）。
  * @param {boolean} down 押した絵にするか。
  * @param {boolean} [legends=true] キーの上の印字も描くか（押した絵を重ねるときは描かない）。
+ * @param {string} [model=""] 外観（E200 系のキーの色と印字が変わる）。
  */
-export function drawKey(g, k, down, legends = true) {
+export function drawKey(g, k, down, legends = true, model = "") {
   const r = { x: k.x, y: k.y + (down ? L(1.6) : 0), w: k.w, h: k.h };
+  if (family !== "G850") return drawE200Key(g, k, r, down, legends, model);
   if (k.style === Style.Reset) {
     circle(g, r.x + r.w / 2, r.y + r.h / 2, L(5));
     g.fillStyle = "rgb(8,8,10)";
@@ -629,7 +932,7 @@ export function drawKey(g, k, down, legends = true) {
   const slanted =
       (k.label.length === 1 && /[A-Z0-9]/.test(k.label)) ||
       ["π", "nPr", "1/x", "x²", "yˣ∧", "R·CM", "M+"].includes(k.label),
-    family = k.label.length >= 4 || k.style === Style.Basic || k.style === Style.Text ? Narrow : Latin,
+    font = k.label.length >= 4 || k.style === Style.Basic || k.style === Style.Text ? Narrow : Latin,
     size =
       k.style === Style.Number
         ? L(k.label.length > 1 ? 17 : 27)
@@ -637,7 +940,7 @@ export function drawKey(g, k, down, legends = true) {
           ? L(21)
           : L(k.label.length > 3 ? 15 : 17),
     coloured = [Style.Basic, Style.Text, Style.Orange, Style.Cls].includes(k.style);
-  keyText(g, k.label, r, size, coloured ? rgb(255, 255, 255, 0.92) : rgb(244, 244, 240), true, family, slanted);
+  keyText(g, k.label, r, size, coloured ? rgb(255, 255, 255, 0.92) : rgb(244, 244, 240), true, font, slanted);
 }
 
 /**
@@ -646,7 +949,7 @@ export function drawKey(g, k, down, legends = true) {
  * @param {{id: string, x: number, y: number, w: number, h: number}} k キー。
  */
 export function keyClip(g, k) {
-  const shadow = L(2.6) + 2;
+  const shadow = (family === "G850" ? L(2.6) : L(4) * keyScale()) + 2;
   g.beginPath();
   if (!mainReturn(k)) return g.rect(k.x - 1, k.y - 1, k.w + 2, k.h + shadow);
   const xn = returnTopLeft(k),
@@ -727,13 +1030,178 @@ function drawArrow(g, label, r) {
   g.fill();
 }
 
+// ---- E200 系・G815 のキー ---------------------------------------------------------------------
+/** E200 系の、キーの上の印字の色（薄い茶色）。 */
+const Tan = rgb(214, 186, 150);
+/**
+ * 印字やキーの丸みの、写真の縮尺に合わせた倍率（E220 1、G815 1.3）。
+ * @returns {number}
+ */
+const keyScale = () => (family === "G815" ? 1.3 : 1);
+/**
+ * 枠に入れて印字する名前か（TEXT・ENG・STAT・ASMBL・BASE-n、G815 の C、PC-E200・G801 の CASL）。
+ * @param {string} text 印字。
+ * @param {string} model 外観。
+ * @returns {boolean}
+ */
+const boxedLegend = (text, model) =>
+  ["TEXT", "ENG", "STAT", "ASMBL", "BASE-n"].includes(text) ||
+  (text === "C" && family === "G815") ||
+  (text === "CASL" && (model === "PC-E200" || model === "PC-G801"));
+
+/**
+ * E200 系・G815 のキーを 1 つ描く（キーの上の印字を含む。Windows 版の DrawE200Key）。
+ * @param {CanvasRenderingContext2D} g 描く先。
+ * @param {object} k キー。
+ * @param {{x: number, y: number, w: number, h: number}} r キーの面（押していれば下がる）。
+ * @param {boolean} down 押した絵か。
+ * @param {boolean} legends キーの上の印字も描くか。
+ * @param {string} model 外観。
+ */
+function drawE200Key(g, k, r, down, legends, model) {
+  if (k.style === Style.Reset) {
+    circle(g, r.x + r.w / 2, r.y + r.h / 2, L(7));
+    g.fillStyle = "rgb(8,8,10)";
+    g.fill();
+    g.strokeStyle = "rgba(255,255,255,0.27)";
+    g.lineWidth = 1;
+    g.stroke();
+    return;
+  }
+  const up = keyScale(),
+    dark = family === "G815",
+    gold = goldE200(model),
+    legendColour = dark ? rgb(226, 226, 222) : gold ? rgb(226, 176, 84) : Tan,
+    boxColour = dark ? rgb(232, 224, 150) : legendColour;
+  if (legends) {
+    // キーの上：薄い茶色（モードの名前は枠に入れる）。BREAK・小文字・DEL・− は白。
+    const legend = ltrb(k.x - L(14) * up, k.y - L(19) * up, k.x + k.w + L(14) * up, k.y - L(3) * up);
+    if (k.shift && boxedLegend(k.shift, model)) {
+      const area = ltrb(k.x - L(4) * up, k.y - L(19) * up, k.x + k.w + L(4) * up, k.y - L(3) * up),
+        side = k.y + k.h * 0.55;
+      g.fillStyle = css({ ...boxColour, a: 190 / 255 });
+      g.fillRect(area.x, area.y, area.w, area.h);
+      // 枠の左右は、キーの横へ括弧のように下りる。
+      lines(g, boxColour, L(1.6), [
+        [area.x, side],
+        [area.x, area.y],
+        [area.x + area.w, area.y],
+        [area.x + area.w, side],
+      ]);
+      keyText(g, k.shift, area, L(15) * up, rgb(60, 52, 44), false);
+    } else keyText(g, k.shift, legend, L(k.shift.length > 4 ? 15 : 17) * up, legendColour, false);
+    // 漢字（小文字）は小さめに。E200 系の BREAK は少し上（ON・OFF のくぼみの枠の外）。
+    const lowerScale = hasKana(k.lower) ? 0.72 : 1,
+      lowerArea = k.lower === "BREAK" && family === "E200" ? { ...legend, y: legend.y - L(9) } : legend;
+    keyText(g, k.lower, lowerArea, L(k.lower.length > 3 ? 15 : 17) * up * lowerScale, Print, false);
+  }
+  const radius = L(k.style === Style.Number ? 8 : 6) * up;
+  let [upper, lower] =
+    KeyColors[
+      k.style === Style.Cursor
+        ? Style.Grey
+        : k.style === Style.Space
+          ? Style.Black
+          : k.style === Style.Enter
+            ? Style.Number
+            : k.style
+    ] ?? PlainColors;
+  // 金色の E200 系の SHIFT・2ndF は薄いクリーム色（写真から）。
+  if (k.style === Style.Orange && gold) [upper, lower] = [rgb(252, 242, 196), rgb(222, 204, 146)];
+  // PC-E200 の文字キーのまわりのキーは濃い灰色。R·CM・M+ は黒いキーに青い印字。
+  if (model === "PC-E200" && [Style.Cursor, Style.Grey, Style.GreyBoxed].includes(k.style))
+    [upper, lower] = [rgb(92, 94, 100), rgb(44, 45, 50)];
+  if ((model === "PC-E200" || model === "PC-G801") && k.style === Style.Blue) [upper, lower] = KeyColors[Style.Number];
+  // PC-G815 のキーはどれも暗い色で、名前だけに色がある。
+  if (dark && ![Style.Number, Style.Black, Style.Enter].includes(k.style)) [upper, lower] = [rgb(84, 86, 92), rgb(34, 35, 39)];
+  if (down) {
+    upper = mix(upper, Black, 0.25);
+    lower = mix(lower, Black, 0.25);
+  }
+  // 下の影、面、黒い縁、上の明るい縁。
+  g.save();
+  g.translate(0, (down ? L(1.5) : L(4)) * up);
+  roundRect(g, r, radius);
+  g.fillStyle = "rgba(0,0,0,0.67)";
+  g.fill();
+  g.restore();
+  roundRect(g, r, radius);
+  g.fillStyle = gradient(g, r, upper, lower);
+  g.fill();
+  g.strokeStyle = "rgba(0,0,0,0.78)";
+  g.lineWidth = 1;
+  g.stroke();
+  lines(g, rgb(255, 255, 255, 0.31), 0.8, [
+    [r.x + radius, r.y + 1],
+    [r.x + r.w - radius, r.y + 1],
+  ]);
+  if (k.style === Style.Enter) return drawE200Return(g, k, r);
+  if (dark && [Style.Orange, Style.Cls, Style.Green].includes(k.style)) {
+    // SHIFT・2ndF は黄色、CLS は赤、BASIC・TEXT はエメラルドグリーン（写真から）。
+    const name = { [Style.Orange]: rgb(240, 222, 96), [Style.Cls]: rgb(242, 112, 124) }[k.style] ?? rgb(52, 196, 140);
+    return keyText(g, k.label, r, L(k.label.length > 4 ? 21 : 20) * up, name, true, Narrow);
+  }
+  if (k.style === Style.Orange && gold)
+    return keyText(g, k.label, r, L(k.label.length > 4 ? 19 : 18), rgb(40, 34, 24), true, Narrow);
+  if (k.style === Style.Cursor) return drawArrow(g, k.label, r);
+  const ink = k.style === Style.Orange ? rgb(70, 56, 40) : k.style === Style.Blue ? rgb(132, 178, 246) : rgb(246, 246, 242),
+    n = k.label.length,
+    size =
+      (k.style === Style.Number || k.style === Style.Blue
+        ? L(n > 2 ? 22 : n > 1 ? 25 : 32)
+        : n === 1
+          ? L(k.style === Style.Black ? 26 : 24)
+          : L(n > 3 ? 19 : 21)) * up,
+    slanted = ["n!", "yˣ", "x²", "nPr", "π", "yˣ∧", "1/x"].includes(k.label);
+  keyText(g, k.label, r, size, ink, true, n >= 4 ? Narrow : Latin, slanted);
+}
+
+/**
+ * E200 系・G815 の ↵ キーの印：E220 は上に (=)、下に ↵。ほかは ↵ だけ（G850 のテンキーの ↵ の割合で、場所に合わせる）。
+ * @param {CanvasRenderingContext2D} g 描く先。
+ * @param {object} k キー。
+ * @param {{x: number, y: number, w: number, h: number}} r キーの面。
+ */
+function drawE200Return(g, k, r) {
+  let mark = r;
+  if (k.label === "(=)") {
+    keyText(g, "(=)", { x: r.x, y: r.y + r.h * 0.06, w: r.w, h: r.h * 0.22 }, L(19), rgb(246, 246, 242), true);
+    mark = ltrb(r.x, r.y + r.h * 0.25, r.x + r.w, r.y + r.h);
+  }
+  const [stemL, stemR, top, barTop, barBottom, back, headTop, headBottom, tipX, tipY] = PadMark,
+    at = (dx, dy) => [mark.x + (dx / 48) * mark.w, mark.y + (dy / 83) * mark.h];
+  lines(
+    g,
+    rgb(240, 240, 236),
+    L(family === "G815" ? 3.1 : 2.6),
+    [
+      at(stemR, top),
+      at(stemR, barBottom),
+      at(back, barBottom),
+      at(back, headBottom),
+      at(tipX, tipY),
+      at(back, headTop),
+      at(back, barTop),
+      at(stemL, barTop),
+      at(stemL, top),
+    ],
+    true,
+  );
+}
+
 // ---- 液晶（ドットは lcd.js） -------------------------------------------------------------------
+/**
+ * ガラスの角の丸み（G815 は大きめ）。
+ * @returns {number}
+ */
+const glassRadius = () => L(family === "G815" ? 5 : 3);
+
 /**
  * ガラスのまわりの細い縁（パネルの上で、ガラスの外側に見える分）。
  * @param {CanvasRenderingContext2D} g 描く先。
  */
 function drawGlassFrame(g) {
-  roundRect(g, LcdRegion, L(3));
+  roundRect(g, LcdRegion, glassRadius());
   g.strokeStyle = "rgba(0,0,0,0.43)";
   g.lineWidth = 1;
   g.stroke();
@@ -744,7 +1212,7 @@ function drawGlassFrame(g) {
  * @param {CanvasRenderingContext2D} g 描く先（ケースの絵の単位）。
  */
 export function drawGlass(g) {
-  roundRect(g, LcdRegion, L(3));
+  roundRect(g, LcdRegion, glassRadius());
   g.fillStyle = gradient(g, LcdRegion, GlassTop, GlassBottom);
   g.fill();
   g.strokeStyle = "rgba(0,0,0,0.43)";

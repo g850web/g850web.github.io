@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // テキストの BASIC のファイルと、RAM の BASIC のプログラム（本体の形）の行き来。
 // 本体の形にするのも戻すのも、内蔵の本体の tokenizer.js（純正の ROM で打った行と照らした形）を使う。ROM を使っている
-// ときも同じ形になる。行の並べ方は、PRO モードで行を打ったときと同じ（番号の順。同じ番号はあとの行）。
+// ときも同じ形になる（PC-E200 系・G813・G815 は、キーワードの表をその ROM から読む：core.keywords）。行の並べ方は、PRO モードで行を打ったときと同じ（番号の順。同じ番号はあとの行）。
 import { BasicError } from "./builtin/errors.js";
 import { listing, tokenize } from "./builtin/tokenizer.js";
 
@@ -59,11 +59,12 @@ export class SourceError extends Error {}
  * テキストの BASIC を、本体の形の行の並び（.g850 の BASIC と同じ。終わりの FFh はない）にする。行番号のない行・
  * 番号だけの行・空行は省く。先頭の BOM と、1Ah から後ろ（本体の SIO の保存が付ける）は捨て、タブは空白 1 つにする。
  * @param {string} source BASIC のソース（改行は CR LF・CR・LF のどれでもよい）。
+ * @param {[string, number][]} [keywords] キーワードの表（core.keywords。省けば PC-G850 の表）。
  * @returns {{basic: Uint8Array, lines: number, unnumbered: number}} basic：行の並び。lines：行の数。unnumbered：省いた、
  *   行番号のない行の数（空行は数えない）。
  * @throws {SourceError} 本体にない文字、行番号が 1〜65279 の外、長すぎる行があるとき。
  */
-export function sourceImage(source) {
+export function sourceImage(source, keywords) {
   const lines = new Map();
   let unnumbered = 0,
     index = 0;
@@ -87,7 +88,7 @@ export function sourceImage(source) {
     }
     let made;
     try {
-      made = tokenize(text, true);
+      made = tokenize(text, true, keywords);
     } catch (e) {
       if (!(e instanceof BasicError)) throw e;
       throw new SourceError(`${index}: ERROR ${e.number}`, { cause: { line: index, error: e.number } });
@@ -132,16 +133,17 @@ export function programBytes(core) {
  * 本体の形の行の並びを、テキストにする（LIST の形。行の終わりは CR LF）。PC のテキストにない文字（グラフィックの
  * 文字など）は「?」にする。
  * @param {Uint8Array} basic 行の並び（programBytes() の戻り値）。
+ * @param {[string, number][]} [keywords] キーワードの表（core.keywords。省けば PC-G850 の表）。
  * @returns {{text: string, lines: number, unknown: number}} unknown：「?」にした文字の数。
  */
-export function listText(basic) {
+export function listText(basic, keywords) {
   let text = "",
     lines = 0,
     unknown = 0;
   for (let at = 0; at + 3 <= basic.length && basic[at] !== 0xff; at += 3 + basic[at + 2]) {
     const body = basic.subarray(at + 3, at + 2 + basic[at + 2]); // 終わりの 0Dh を除く
     let line = "";
-    for (const ch of listing(body)) {
+    for (const ch of listing(body, keywords)) {
       const c = machineChar(ch.charCodeAt(0));
       if (c === null) unknown++;
       line += c ?? "?";

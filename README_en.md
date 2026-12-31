@@ -15,7 +15,7 @@ On a phone, scan this QR code to open it.
 ![PokeComG850Web drawing a sine graph in BASIC](images/en/main.png)
 
 - **Runs without a ROM.** BASIC and machine-code programs run ([What works without a ROM](#what-works-without-a-rom)). No program or font from the original ROM is used ([why](#why-no-original-rom-is-used)).
-- **Runs your own ROM too.** PC-G850, G850S, G850V and G850VS ROMs work. No ROM is included. The ROM you choose is stored only in that device's browser and is never sent anywhere.
+- **Runs your own ROM too.** Besides the PC-G850 series, ROMs of the PC-E200 series (PC-E200, E220, G801, G802, G811 ...), the PC-G813 and the PC-G815 work. No ROM is included. The ROM you choose is stored only in that device's browser and is never sent anywhere.
 - **Four looks.** Independently of the ROM, choose the case colour and model name ([Case](#case)).
 - **Keeps the RAM.** Next time you open it, you carry on where you left off. It is saved separately for each ROM (and for no ROM).
 - **Loads program files.** BAS (text), BIN, HEX and the PC version's .g850. BASIC goes straight into RAM in the machine's own form.
@@ -108,7 +108,7 @@ Press the keys on the screen or type on the PC keyboard. Letters, digits and sym
 | F5, F6, F7 | ANS, CONST, MDF |
 | F8, F9 | KANA, CAPS |
 | Backspace, Insert | BS, INS |
-| Delete | DEL (SHIFT+INS) |
+| Delete | DEL (SHIFT+INS; the DEL key with a PC-E220 ROM) |
 | Enter, arrows | ENTER, arrows |
 | Ctrl+V | Send text as key presses ([Typing in programs](#typing-in-programs)) |
 
@@ -162,7 +162,7 @@ Untick "Run it after loading" to load without running. On a PC you can also drop
 - **BAS (BASIC in text)** is put into the machine's own form (tokens) and takes the place of the current program (as if every line had been typed in PRO mode; the variables are kept). With "Run it after loading", the emulator then types `RUN`. The text may be UTF-8 or Shift_JIS, with half-width kana. Lines without a line number are left out and counted (a file with more such lines than numbered ones, or a web page, is refused). A character the machine does not have, or a line that is too long, is reported with its line, and nothing changes.
 - **BIN** is a raw file of machine code. It goes to "BIN address" (hex). When that is empty, a name such as `7000.BIN` gives the address; otherwise it is 0100h.
 - **HEX** is Intel HEX (.hex, .ihx). It goes to the addresses written in it.
-- **G850** is the machine-code area and the BASIC program, made by "Save state" of the PC version (Windows, Linux) of the emulator or by "SAVE" here. If it has BASIC, that takes the place of the current program (otherwise the current program stays); it widens the machine-code area to the size it had when saved, and writes the area from 0100h. Only files made on a PC-G850 series ROM load.
+- **G850** is the machine-code area and the BASIC program, made by "Save state" of the PC version (Windows, Linux) of the emulator or by "SAVE" here. If it has BASIC, that takes the place of the current program (otherwise the current program stays); it widens the machine-code area to the size it had when saved, and writes the area from 0100h. Only files made on a ROM of the same family as the current one (PC-G850 series, PC-E200 series, PC-G813, PC-G815) load.
 
 For BIN and HEX, a machine-code area (`USER` in the monitor) that is too small grows first; then the code is put in place and the machine enters the monitor. With "Run it after loading", the emulator then runs it with `G` in the monitor (at "Run address of machine code", or where the code starts if that is empty). A G850 file is run with `RUN` when it has BASIC, else with `CALL` at the machine-code area (0100h when the run address is empty; not when the area is all 00h). Code must fit within 0100h-7FFFh and in the space left by the BASIC program and the variables. The area only grows; it never shrinks.
 
@@ -301,10 +301,16 @@ How fast dots turn on and fade was measured by filming a real PC-G850VS LCD at 1
 
 ## Case
 
-"Case" in the ROM window (the chip button) chooses the case colour and model name: PC-G850, G850S, G850V or G850VS. The choice is kept for next time.
+The picture of the machine follows the model of the ROM in use. "Case" in the ROM window (the chip button) chooses the case colour and model name within that family. The choice is kept for next time.
+
+| ROM | Case at first | Cases to choose from |
+|---|---|---|
+| None, PC-G850 series | PC-G850V | PC-G850, G850S, G850V, G850VS |
+| PC-E200 series, PC-G813 | The one that fits the ROM (PC-E200, E220, G802) | PC-E200, E220, G801, G802, G811 |
+| PC-G815 | PC-G815 | PC-G815 |
 
 - Only the picture changes. What the machine does depends on the ROM.
-- The key layout and legends are those of the PC-G850V in every case.
+- The key layout and legends of every PC-G850 series case are those of the PC-G850V. A PC-G813 ROM is shown in a PC-E200 series case.
 
 ## Recording
 
@@ -344,9 +350,11 @@ Press the ROM button (the chip) at the top and choose a file with "Choose a ROM"
 
 <img src="images/en/rom.png" alt="The ROM window" width="560">
 
-- PC-G850, G850S, G850V and G850VS ROMs work. Use a ROM dumped from your own machine (dumping tool: [RomDump in pc-g850_tools](https://github.com/litchi-gh/pc-g850_tools/tree/main/RomDump)).
-- The file is the 16KB pages in order (18 pages for the PC-G850, 19 for the PC-G850S, 22 for the PC-G850V and G850VS). The 64-byte RAM image of g800 in front is also accepted. It is the same as for the Windows/Linux [PC-G850 emulator](https://github.com/litchi-gh/pc-g850_emulator_pockecom/blob/main/docs/manual/02_ROM.md).
-- PC-E200 series, PC-G813, G815 and other ROMs are not supported. Choosing one tells you so.
+- ROMs of the PC-G850 series (PC-G850, G850S, G850V, G850VS), the PC-E200 series (PC-E200, E220, G801, G802, G811 ...), the PC-G813 and the PC-G815 work. Use a ROM dumped from your own machine (dumping tool: [RomDump in pc-g850_tools](https://github.com/litchi-gh/pc-g850_tools/tree/main/RomDump)).
+- The file is the 16KB pages in order (for example 18 pages for the PC-G850, 22 for the PC-G850V and G850VS, 16 for the PC-G813 and G815). The 64-byte RAM image of g800 in front is also accepted. It is the same as for the Windows/Linux [PC-G850 emulator](https://github.com/litchi-gh/pc-g850_emulator_pockecom/blob/main/docs/manual/02_ROM.md).
+- The model is told from the ROM's contents, and the picture of the machine changes with it ([Case](#case)). On the PC-E200 series, G813 and G815 the CPU runs at 4MHz and the LCD has 144×32 dots.
+- The machine's BASIC key is F1 on the PC keyboard. On the PC-E220 the BASIC key sits elsewhere, so press F2. `=` and `^` typed on the PC keyboard go to the right key of each model (`=` is SHIFT+L on the PC-E200 and E220).
+- BASIC words of each model (such as `CSAVE` on the PC-E200 series) are read from that ROM's own table when BASIC files are loaded and saved.
 - The ROM is stored in that device's browser and used from then on. It is never sent anywhere.
 - "Start without a ROM" and "Start with the saved ROM" switch between the two. "Delete the saved ROM" removes it from the browser and goes back to no ROM.
 - The URL can also run without a ROM while one stays saved ([`rom=builtin`](#programs-in-the-url)).
@@ -394,7 +402,6 @@ How it was made, what it was based on and what was kept the same as the original
 ## Not in this version
 
 - The 11-pin port (SIO, printer, cassette) is not connected.
-- PC-E200 series, PC-G813, G815 and other ROMs are not supported.
 
 The Windows/Linux [PC-G850 emulator](https://github.com/litchi-gh/pc-g850_emulator_pockecom) does these.
 
@@ -421,7 +428,7 @@ Building the core needs Emscripten.
 tools/build.sh
 ```
 
-Tests run with Node.js (18 or later). Tests that use a ROM take your ROM file (without it they are skipped).
+Tests run with Node.js (18 or later). Tests that use a ROM take your ROM file (without it they are skipped; `boot` and `romload` also take a PC-E200 series, G813 or G815 ROM).
 
 ```sh
 node tests/files.test.mjs

@@ -5,7 +5,7 @@
 // 入口を呼ぶと、CPU はそこで止まり（ブレークポイント）、machine.js が働きをまねてから、戻りの命令（Stub.Return）へ
 // 進める。空きは疑似乱数で埋める（ROM の中身を乱数の種にするプログラムがある）。
 
-/** 頁の大きさと数（PC-G850V と同じ 22 頁にする。ROM の形の見分け core.js の isG850Rom も通る）。 */
+/** 頁の大きさと数（PC-G850V と同じ 22 頁にする。ROM の形の見分け core.js の romFamily でも PC-G850 系になる）。 */
 export const PageSize = 0x4000,
   Pages = 22;
 

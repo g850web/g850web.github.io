@@ -26,40 +26,57 @@ const LabelWords = new Set(["RUN", "LIST"].map(name => T[name]));
 const isDigit = c => c >= "0" && c <= "9";
 const isLetter = c => c >= "A" && c <= "Z";
 const isHex = c => isDigit(c) || (c >= "A" && c <= "F");
-/** キーワードを初めの文字ごとにまとめ、長いものから調べる（INPUT を INP より先に）。 */
-const ByLetter = new Map();
-for (const [name, token] of [...Keywords].sort((a, b) => b[0].length - a[0].length)) {
-  if (!ByLetter.has(name[0])) ByLetter.set(name[0], []);
-  ByLetter.get(name[0]).push([name, token]);
+/**
+ * キーワードの表を引きやすい形にする。初めの文字ごとにまとめ、長いものから調べる（INPUT を INP より先に）。
+ * @param {[string, number][]} keywords 名前と番号（ROM を使うときは、その ROM の表：core.js の romKeywords）。
+ */
+export function wordTable(keywords) {
+  const byLetter = new Map();
+  for (const [name, token] of [...keywords].sort((a, b) => b[0].length - a[0].length)) {
+    if (!byLetter.has(name[0])) byLetter.set(name[0], []);
+    byLetter.get(name[0]).push([name, token]);
+  }
+  return { byLetter, byName: new Map(keywords), names: new Map(keywords.map(([name, token]) => [token, name])) };
 }
-const ByName = new Map(Keywords);
+/** PC-G850 の表（ROM なしの本体と、PC-G850 系の ROM）。 */
+const G850Words = wordTable(Keywords);
+/** ROM の表ごとに作った引きやすい形。 */
+const Tables = new WeakMap();
+/** @param {[string, number][] | undefined} keywords */
+function tableOf(keywords) {
+  if (!keywords) return G850Words;
+  if (!Tables.has(keywords)) Tables.set(keywords, wordTable(keywords));
+  return Tables.get(keywords);
+}
 
 /**
  * 並びの at の所のキーワード（「P.」のような省略形も）を探す。
- * @param {string} s @param {number} at
+ * @param {string} s @param {number} at @param {ReturnType<typeof wordTable>} table
  * @returns {{token: number, length: number} | null}
  */
-function keywordAt(s, at) {
+function keywordAt(s, at, table) {
   const [letters] = /^[A-Z]*/.exec(upper(s.slice(at, at + 10)));
   if (s[at + letters.length] === ".") {
-    const name = Abbreviations[letters] ?? shortest(letters);
-    if (name) return { token: ByName.get(name), length: letters.length + 1 };
+    const known = Abbreviations[letters],
+      name = table.byName.has(known) ? known : shortest(letters, table);
+    if (name) return { token: table.byName.get(name), length: letters.length + 1 };
   }
-  for (const [name, token] of ByLetter.get(upper(s[at])) ?? [])
+  for (const [name, token] of table.byLetter.get(upper(s[at])) ?? [])
     if (upper(s.slice(at, at + name.length)) === name) return { token, length: name.length };
   return null;
 }
-/** その文字で始まる、一番短いキーワード。 @param {string} letters */
-function shortest(letters) {
+/** その文字で始まる、一番短いキーワード。 @param {string} letters @param {ReturnType<typeof wordTable>} table */
+function shortest(letters, table) {
   if (!letters) return null;
-  return ByLetter.get(letters[0])?.findLast(([name]) => name.startsWith(letters))?.[0] ?? null;
+  return table.byLetter.get(letters[0])?.findLast(([name]) => name.startsWith(letters))?.[0] ?? null;
 }
 
 /** 打った行を中間コードにする作業。 */
 class Maker {
-  /** @param {string} s 行（1 文字が本体の 1 バイト）。 */
-  constructor(s) {
+  /** @param {string} s 行（1 文字が本体の 1 バイト）。 @param {ReturnType<typeof wordTable>} table */
+  constructor(s, table) {
     this.s = s;
+    this.table = table;
     this.at = 0;
     this.out = [];
     this.refs = false; // 行番号が続いてよい所か
@@ -98,7 +115,7 @@ class Maker {
       if (this.name) this.char(c);
       else if (!(this.refs && this.lineAhead())) this.number();
     } else if (isLetter(u)) {
-      const word = this.name ? null : keywordAt(this.s, this.at);
+      const word = this.name ? null : keywordAt(this.s, this.at, this.table);
       if (word) this.keyword(word);
       else {
         this.char(u);
@@ -210,14 +227,16 @@ class Maker {
  * 打った行を中間コードにする。
  * @param {string} line 行（1 文字が本体の 1 バイト）。
  * @param {boolean} numbered 数字で始まれば、行番号として読むか。
+ * @param {[string, number][]} [keywords] キーワードの表（省けば PC-G850 の表）。
  * @returns {{number: number | null, body: number[]}} number：行番号。body：中間コード（終わりの 0Dh はない）。
  * @throws {BasicError}
  */
-export function tokenize(line, numbered) {
-  const found = numbered && /^ *([0-9]+):?/.exec(line); // LIST の形（「10:」）を直して入れることもある
-  if (!found) return { number: null, body: new Maker(line.trimStart()).body() };
+export function tokenize(line, numbered, keywords) {
+  const table = tableOf(keywords),
+    found = numbered && /^ *([0-9]+):?/.exec(line); // LIST の形（「10:」）を直して入れることもある
+  if (!found) return { number: null, body: new Maker(line.trimStart(), table).body() };
   const number = lineNumber(found[1]),
-    maker = new Maker(line.slice(found[0].length));
+    maker = new Maker(line.slice(found[0].length), table);
   maker.afterWord = true; // 行番号の後ろの空白は 1 つだけ捨てる
   return { number, body: maker.body() };
 }
@@ -229,15 +248,15 @@ export function lineNumber(digits) {
 }
 
 // ---- LIST の形 ---------------------------------------------------------------------------------
-const Names = new Map(Keywords.map(([name, token]) => [token, name]));
-
 /**
  * 中間コードを LIST の形の文字にする。キーワードの前には「:」の後ろでなければ空白を、後ろにはいつも空白を入れる
  * （ELSE と「'」の前の「:」は出さない）。純正の ROM の LIST の表示と同じ。
  * @param {ArrayLike<number>} body 中間コード。
+ * @param {[string, number][]} [keywords] キーワードの表（省けば PC-G850 の表）。
  * @returns {string}
  */
-export function listing(body) {
+export function listing(body, keywords) {
+  const { names } = tableOf(keywords);
   let text = "",
     spaced = false; // キーワードの後ろの空白を出したところか
   for (let at = 0; at < body.length;) {
@@ -245,7 +264,7 @@ export function listing(body) {
     if (code === Mark.Keyword) {
       if (text && !text.endsWith(":") && !spaced) text += " ";
       spaced = true;
-      text += Names.get(body[at + 1]) ?? "?";
+      text += names.get(body[at + 1]) ?? "?";
       at += 2;
       if (at < body.length) text += " ";
       if (body[at - 1] === T.REM) {

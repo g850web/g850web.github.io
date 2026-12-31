@@ -34,6 +34,7 @@ async function boot() {
   app.mod = await createG850({ locateFile: f => new URL("../" + f, import.meta.url).href });
   app.rom = await loadRom();
   newCore();
+  await openAppearance(); // ROM の系統の外観にする
   hideMessage(); // 「準備しています…」を消す
   layout();
   startLoop(); // URL のファイルを待つ間も、本体の絵は出しておく
@@ -63,7 +64,6 @@ async function boot() {
 
 (async () => {
   await openView();
-  await openAppearance();
   await openAfterimage();
   await loadBindings();
   updateRecordButton();

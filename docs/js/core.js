@@ -2,41 +2,99 @@
 // エミュレーションコア（g850core.wasm）1台分。Windows 版の Core.cs にあたる。
 import { tr } from "./lang.js";
 
-/** CPU（Z80）のクロック。PC-G850 系は 8MHz（native/g850.cpp の init）。 */
+/** CPU（Z80）のクロック。PC-G850 系は 8MHz、ほかは 4MHz（native/g850.cpp の init）。ROM なしの本体は PC-G850 系。 */
 export const CpuHz = 8000000;
-/** 液晶のドット数：横 144、縦 48。 */
+/** 液晶のバッファーのドット数：横 144、縦 48（PC-E200 系・G813・G815 は上の 32 行だけを使う）。 */
 export const Width = 144,
   Height = 48;
+/** 系統ごとの wasm の本体の種類（native/g850.cpp の Kind。G813 は E200 と同じく液晶を動かす）。 */
+const Kinds = { G850: 0, E200: 1, G813: 1, G815: 2 };
+/** .g850 に書く系統の番号（Windows 版の PocketLayout.Family と同じ）。 */
+export const PackageFamilies = ["G850", "E200", "G813", "G815"];
+
 /**
- * ROM が PC-G850 系のものか。16KB の頁を 17 枚以上並べたもの（先頭に 64 バイトの RAM 初期値が付いていてもよい）で、
- * PC-G813・PC-G815 の型番を含まず、PC-E500 系の 384KB の ROM でないもの（Windows 版の Core.FamilyOfRom と IsE500Rom）。
+ * ROM の系統（Windows 版の Core.FamilyOfRom）。16KB の頁を並べたもの（先頭に 64 バイトの RAM 初期値が付いていても
+ * よい）で、PC-G815・G813 は ROM の中の型番、ほかは頁の数で分ける（16 枚以下は PC-E200 系、PC-G802 もここ）。
  * @param {Uint8Array} rom ROM のファイルの中身。
- * @returns {boolean}
+ * @returns {"G850" | "E200" | "G813" | "G815" | null} この系統の ROM でなければ null（PC-E500 系の ROM も）。
  */
-export function isG850Rom(rom) {
+export function romFamily(rom) {
   const extra = rom.length % 0x4000,
     banks = (rom.length - extra) / 0x4000;
-  if ((extra !== 0 && extra !== 64) || banks <= 16 || banks > 64) return false;
-  // PC-E500S・E650 などの ROM（24 頁）。末尾の飛び先で見分ける。256KB のものは 16 頁なので、上で弾いている。
-  if (rom.length === 0x60000 && rom.at(-1) === 0x0f && rom.at(-4) === 0x0f) return false;
-  return !contains(rom, "PC-G815") && !contains(rom, "PC-G813");
+  if ((extra !== 0 && extra !== 64) || banks < 1 || banks > 64 || isE500Rom(rom)) return null;
+  if (contains(rom, "PC-G815")) return "G815";
+  if (contains(rom, "PC-G813")) return "G813";
+  return banks <= 16 ? "E200" : "G850";
+}
+/**
+ * PC-E500 系の ROM か（Windows 版の Core.IsE500Rom）。256KB か 384KB（ヘッダー付きは 16 バイト多い）で、末尾が
+ * SC62015 の 2 つの飛び先（0Fxxxxh）のもの。
+ * @param {Uint8Array} rom
+ */
+export function isE500Rom(rom) {
+  return [0x40000, 0x60000, 0x40010, 0x60010].includes(rom.length) && rom.at(-1) === 0x0f && rom.at(-4) === 0x0f;
+}
+/**
+ * ROM に合う外観（Windows 版の Core.SuggestedAppearance。G813 は PC-E200 の外観で出す）。
+ * @param {Uint8Array} rom romFamily() が null でない ROM。
+ * @returns {string} layout.js の Appearances の名前。
+ */
+export function suggestedAppearance(rom) {
+  switch (romFamily(rom)) {
+    case "G815":
+      return "PC-G815";
+    case "G850":
+      return "PC-G850V";
+    case "G813":
+      return "PC-E200";
+  }
+  return rom.length >> 14 > 8 ? "PC-G802" : contains(rom, "PC-E220") ? "PC-E220" : "PC-E200";
+}
+/**
+ * ROM の BASIC の命令の表（Windows 版の BasicImage と同じ読み方：「\x03ABS」から、長さ・名前・番号が並び、
+ * 頭文字の変わり目に 00h がある）。
+ * @param {Uint8Array} rom
+ * @returns {[string, number][]} 名前と番号。見つからなければ空。
+ */
+export function romKeywords(rom) {
+  const list = [],
+    seen = new Set();
+  let i = find(rom, "\x03ABS");
+  if (i < 0) return list;
+  while (i < rom.length) {
+    const n = rom[i];
+    if (n === 0) {
+      i++;
+      continue;
+    }
+    if (n > 12 || i + n + 1 >= rom.length) break;
+    const name = String.fromCharCode(...rom.subarray(i + 1, i + 1 + n));
+    if (!/^[A-Z$#]+$/.test(name)) break;
+    const code = rom[i + 1 + n];
+    if (code && !seen.has(name)) list.push([name, code]);
+    seen.add(name);
+    i += n + 2;
+  }
+  return list;
 }
 
 /**
- * バイト列に文字列（ASCII）が含まれるか。
+ * バイト列の中の文字列（ASCII）の位置。
  * @param {Uint8Array} bytes 探す先。
  * @param {string} s 探す文字列。
- * @returns {boolean}
+ * @returns {number} 見つからなければ -1。
  */
-function contains(bytes, s) {
+function find(bytes, s) {
   const first = s.charCodeAt(0);
   for (let i = bytes.indexOf(first); i >= 0 && i <= bytes.length - s.length; i = bytes.indexOf(first, i + 1)) {
     let j = 1;
     while (j < s.length && bytes[i + j] === s.charCodeAt(j)) j++;
-    if (j === s.length) return true;
+    if (j === s.length) return i;
   }
-  return false;
+  return -1;
 }
+/** @param {Uint8Array} bytes @param {string} s */
+const contains = (bytes, s) => find(bytes, s) >= 0;
 
 /**
  * エミュレーションコア（wasm の Machine）1台を包むクラス。g850_* 関数を呼び、wasm のメモリとの受け渡しをする。
@@ -48,21 +106,46 @@ export class Core {
   /**
    * ROM を wasm のメモリへ写して本体を作り（電源を入れた状態）、液晶と音のバッファーを wasm 側に取る。
    * @param {object} mod createG850() で作ったモジュール
-   * @param {Uint8Array} rom PC-G850 系の ROM（isG850Rom が true のもの）
-   * @throws {Error} PC-G850 系の ROM でないとき、本体を作れないとき、wasm のメモリが取れないとき。
+   * @param {Uint8Array} rom PC-G850 系・PC-E200 系・G813・G815 の ROM（romFamily が null でないもの）
+   * @throws {Error} この系統の ROM でないとき、本体を作れないとき、wasm のメモリが取れないとき。
    */
   constructor(mod, rom) {
     this.mod = mod;
-    if (!isG850Rom(rom))
+    const family = romFamily(rom);
+    if (!family)
       throw new Error(
-        tr(
-          "PC-G850 系（PC-G850・G850S・G850V・G850VS）の ROM を選んでください。",
-          "Choose a ROM of the PC-G850 series (PC-G850, G850S, G850V, G850VS).",
-        ),
+        isE500Rom(rom)
+          ? tr(
+              "これは PC-E500 シリーズの ROM のようです。PC-G850 系・PC-E200 系・PC-G813・PC-G815 の ROM を選んでください。",
+              "This looks like a ROM of the PC-E500 series. Choose a ROM of the PC-G850 series, PC-E200 series, PC-G813 or PC-G815.",
+            )
+          : tr(
+              "PC-G850 系・PC-E200 系・PC-G813・PC-G815 の ROM（16KB の頁を並べたもの）を選んでください。",
+              "Choose a ROM of the PC-G850 series, PC-E200 series, PC-G813 or PC-G815 (16KB pages in order).",
+            ),
       );
+    /** 系統（G813 は外観では E200 の仲間：{@link Core#look}）。 */
+    this.family = family;
+    /** 外観の系統（layout.js の setFamily に渡す名前）。 */
+    this.look = family === "G813" ? "E200" : family;
+    /** CPU のクロック（Hz）と液晶の行の数（native/g850.cpp の init と同じ）。 */
+    this.clockHz = family === "G850" ? CpuHz : 4000000;
+    this.height = family === "G850" ? Height : 32;
+    this.banks = rom.length >> 14;
+    // PC-E220 は BASIC キーが G850 の TEXT の位置（ROM に「<CAL>」がある）で、G850 の √ の位置が yˣ。PC-E200・E220 の
+    // = は L の上（SHIFT+L）。ROM でキーを押して確かめたこと（Windows 版の Core.BasicKey・EqualsOnL・PowerOnSqrt）。
+    /** BASIC モード（RUN・PRO）に入るキーの名前（keyboard.js の Codes の名前）。 */
+    this.basicKey = contains(rom, "<CAL>") ? "TEXT" : "BASIC";
+    /** ^ を G850 の √ の位置のキーで打つか。 */
+    this.powerOnSqrt = this.basicKey === "TEXT";
+    /** = を SHIFT+L で打つか。 */
+    this.equalsOnL = family === "E200" && this.banks <= 8;
+    /** BASIC の命令の表（ROM から読む。読めなければ undefined で、tokenizer.js の PC-G850 の表を使う）。 */
+    const keywords = family === "G850" ? [] : romKeywords(rom);
+    this.keywords = keywords.length ? keywords : undefined;
     const romPtr = this.alloc(rom.length);
     mod.HEAPU8.set(rom, romPtr);
-    this.handle = mod._g850_create(romPtr, rom.length, 0);
+    this.handle = mod._g850_create(romPtr, rom.length, Kinds[family]);
     mod._free(romPtr);
     if (!this.handle) throw new Error(tr("エミュレータを初期化できません。", "Could not start the emulator."));
     this.buf = this.alloc(Width * Height);
@@ -128,14 +211,16 @@ export class Core {
     return this.mod._g850_symbols(this.handle) >>> 0;
   }
   /**
-   * wasm の関数で液晶の中身を buf に書かせ、out へ写す。
+   * wasm の関数で液晶の中身を buf に書かせ、out へ写す。使わない行（32 行の機種の下の 16 行）は 0 にする。
    * @param {(handle: number, ptr: number) => void} f g850_pixels などの関数。
    * @param {Uint8Array} out 書き込む先（Width×Height バイト）。
    * @returns {Uint8Array} out。
    */
   lcd(f, out) {
     f(this.handle, this.buf);
-    out.set(this.mod.HEAPU8.subarray(this.buf, this.buf + Width * Height));
+    const used = Width * this.height;
+    out.set(this.mod.HEAPU8.subarray(this.buf, this.buf + used));
+    out.fill(0, used);
     return out;
   }
   /**

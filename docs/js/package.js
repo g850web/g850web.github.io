@@ -76,14 +76,15 @@ export function runCommand(pkg, at) {
  * .g850 ファイルを作る（parsePackage() の逆。PC 版の「ステータス保存」と同じ形）。区画の終わりの 00h は省く。
  * @param {Uint8Array} area 機械語の区画の中身（0100h から、区画の大きさだけ。なければ空）。
  * @param {Uint8Array} basic BASIC の行の並び（終わりの FFh はない。なければ空）。
+ * @param {number} [family=0] 系統の番号（core.js の PackageFamilies の添え字。0 は PC-G850 系）。
  * @returns {Uint8Array} ファイルの中身。
  */
-export function makePackage(area, basic) {
+export function makePackage(area, basic, family = 0) {
   let code = area.length;
   while (code && !area[code - 1]) code--;
   const out = new Uint8Array(Header + code + basic.length),
     put = (at, v) => out.set([v & 0xff, v >> 8], at);
-  out.set([0x47, 0x38, 0x35, 0x30, Version, 0]); // "G850"、版、PC-G850 系
+  out.set([0x47, 0x38, 0x35, 0x30, Version, family]); // "G850"、版、系統
   put(6, area.length);
   put(8, code);
   put(10, basic.length);

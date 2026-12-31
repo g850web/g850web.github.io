@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // 本体のキーの名前とキーコード、キー入力の待ち行列。Windows 版の Keyboard.cs と KeyInput.cs にあたる。
-import { CpuHz } from "./core.js";
 
 /**
  * キーの名前（添字がキーコード。g800 のキー番号 GKEY_* の順。0 は使わない。1〜80 が行列、81 が ON/BREAK、82 が SHIFT）。
@@ -65,11 +64,15 @@ export const KeyDownCycles = 270000, // キーを押したあと
 /**
  * 1文字に当たる本体のキーと、一緒に押す SHIFT（なければ -1）。なければ null。
  * 英字は大文字・小文字とも同じキー（SHIFT なし）。どちらが入るかは本体の CAPS の状態で決まる。
+ * PC-E200・E220 の = は SHIFT+L、PC-E220 の ^ は G850 の √ の位置のキー（core.equalsOnL・powerOnSqrt）。
  * @param {string} ch 1文字。空白は SPACE のキーになる。
+ * @param {{equalsOnL?: boolean, powerOnSqrt?: boolean} | null} [core] 打つ先の本体（省けば PC-G850 の並び）。
  * @returns {{code: number, modifier: number} | null} code：キーコード、modifier：一緒に押すキーのキーコード
  *   （SHIFT か -1）。本体のキーで打てない文字なら null。
  */
-export function characterKey(ch) {
+export function characterKey(ch, core) {
+  if (ch === "=" && core?.equalsOnL) return { code: Codes.L, modifier: Codes.SHIFT };
+  if (ch === "^" && core?.powerOnSqrt) return { code: Codes.SQRT, modifier: -1 };
   const name = ch === " " ? "SPACE" : ch.toUpperCase();
   if ((name.length === 1 && name in Codes) || name === "SPACE") return { code: Codes[name], modifier: -1 };
   if (ch in Shifted) return { code: Codes[Shifted[ch]], modifier: Codes.SHIFT };
@@ -232,7 +235,7 @@ export class KeyInput {
     const core = this.getCore();
     if (!core) return Promise.resolve(false);
     return new Promise(resolve => {
-      let left = Math.ceil((seconds * CpuHz) / PollCycles);
+      let left = Math.ceil((seconds * core.clockHz) / PollCycles);
       this.queue.push({
         cancel: () => resolve(false),
         check: () => {
@@ -323,7 +326,7 @@ export class KeyInput {
    * @returns {boolean} 打てたら true。本体のキーで打てない文字なら false（何もしない）。
    */
   character(ch) {
-    const key = characterKey(ch);
+    const key = characterKey(ch, this.getCore());
     if (!key) return false;
     if (key.modifier >= 0) this.tapWith(key.modifier, key.code);
     else this.tap(key.code);

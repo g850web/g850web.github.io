@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// 液晶の絵：ガラスと表示シンボルの上に、144×48 のドットを重ねる。
+// 液晶の絵：ガラスと表示シンボルの上に、144×48（E200 系・G815 は 144×32）のドットを重ねる。
 //
 // 液晶は毎フレームのように変わるので、ここが描画でいちばん重い。6912 個のドットを図形として塗ると遅いため、
 // ドットの層は画素の並び（ImageData）に直接書き、変わった行だけを書き直す。ガラスと表示シンボルは別の canvas に
 // 描いておき、表示シンボルが変わったときだけ描き直す。
 import { drawGlass, drawSymbols } from "./casedraw.js";
-import { DotRegion, LcdRegion, Ink } from "./layout.js";
+import { DotRegion, LcdRegion, Ink, Rows, dotGap } from "./layout.js";
 import { Width, Height } from "./core.js";
 
 /** ドットの濃さの段（0〜MaxLevel）。 */
@@ -57,11 +57,11 @@ export class Lcd {
     const left = (DotRegion.x - LcdRegion.x) * scale,
       top = (DotRegion.y - LcdRegion.y) * scale,
       dotW = (DotRegion.w / Width) * scale,
-      dotH = (DotRegion.h / Height) * scale;
+      dotH = (DotRegion.h / Rows) * scale;
     this.dotsX = Math.floor(left);
     this.dotsY = Math.floor(top);
     this.columns = dotSpans(Width, left - this.dotsX, dotW, dotW * InkWidth);
-    this.rows = dotSpans(Height, top - this.dotsY, dotH, dotH * InkHeight);
+    this.rows = dotSpans(Rows, top - this.dotsY, dotH, dotH * InkHeight);
     this.dots = document.createElement("canvas");
     this.dots.width = Math.ceil(left - this.dotsX + DotRegion.w * scale) + 1;
     this.dots.height = Math.ceil(top - this.dotsY + DotRegion.h * scale) + 1;
@@ -70,7 +70,9 @@ export class Lcd {
     this.pixels = new ImageData(this.dots.width, this.dots.height);
     this.words = new Uint32Array(this.pixels.data.buffer); // 同じ中身を、1 画素 1 つの数として書く
     /** ドットの行ごとに、横に引き伸ばした 1 本の線（画素ごとの不透明度）。縦にはこれを並べるだけで済む。 */
-    this.lines = Array.from({ length: Height }, () => new Float32Array(this.dots.width));
+    this.lines = Array.from({ length: Rows }, () => new Float32Array(this.dots.width));
+    /** ドットのない所（E200 系の字の間）か、行ごと・列ごと（layout.js の dotGap）。 */
+    this.gaps = Array.from({ length: Rows }, (_, row) => Array.from({ length: Width }, (_, x) => dotGap(x, row)));
   }
   /**
    * 絵を、渡した中身に合わせる（変わったところだけ描き直す）。
@@ -81,7 +83,7 @@ export class Lcd {
     if (symbols !== this.symbols) this.drawBack(symbols);
     let first = Infinity,
       last = -1;
-    for (let row = 0; row < Height; row++)
+    for (let row = 0; row < Rows; row++)
       if (this.updateLine(row, levels)) {
         first = Math.min(first, row);
         last = row;
@@ -103,7 +105,7 @@ export class Lcd {
   }
   /**
    * ドットの 1 行の濃さが変わっていれば、その行の線を作り直す。
-   * @param {number} row ドットの行（0〜47）。
+   * @param {number} row ドットの行（0〜Rows−1）。
    * @param {Uint8Array} levels すべてのドットの濃さの段。
    * @returns {boolean} 変わっていたら true。
    */
@@ -112,11 +114,13 @@ export class Lcd {
     let x = 0;
     while (x < Width && levels[at + x] === this.levels[at + x]) x++;
     if (x === Width) return false;
-    const line = this.lines[row].fill(0);
+    const line = this.lines[row].fill(0),
+      gaps = this.gaps[row];
     for (x = 0; x < Width; x++) {
       const level = levels[at + x],
         { first, cover } = this.columns[x];
       this.levels[at + x] = level;
+      if (gaps[x]) continue;
       for (let i = 0; i < cover.length; i++) line[first + i] += Opacity[level] * cover[i];
     }
     return true;
@@ -142,7 +146,7 @@ export class Lcd {
       // この画素の行にかかるドットの行を足す（縁や、倍率が小さいときは、前後の行が 1 つの画素に重なる）。
       insideOf = -1;
       sum.fill(0);
-      for (let row = 0; row < Height && rows[row].first <= y; row++) {
+      for (let row = 0; row < Rows && rows[row].first <= y; row++) {
         const cover = rows[row].cover[y - rows[row].first];
         if (!cover) continue;
         if (cover === 1) insideOf = row;

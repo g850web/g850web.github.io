@@ -3,19 +3,26 @@
 // 横に広い画面ではケース全体を、縦長の画面（スマホの縦持ち）ではケースを左（液晶と文字キー）と
 // 右（関数と数字のキー）に分けて上下に並べる。「画面だけ」では液晶とその周りの枠だけを大きく出す。
 import { drawCase, drawKey, keyClip } from "./casedraw.js";
-import { keyArea, LcdRegion } from "./layout.js";
+import { CanvasHeight, CanvasWidth, family, keyArea, keysOf, LcdRegion, setFamily } from "./layout.js";
 import { Lcd, MaxLevel } from "./lcd.js";
 import { Width, Height } from "./core.js";
 
-// 表示の形ごとの部品：ケースの絵（layout.js の座標）のうち、どの範囲を切り出して並べるか。
-/** ケース全体（横に広い画面）。 */
-const Whole = [{ src: { x: 0, y: 0, w: 800, h: 400 } }];
-/** 左（液晶と文字キー）と右（関数と数字のキー）の2つ（縦長の画面）。 */
-const Split = [{ src: { x: 0, y: 0, w: 506, h: 400 } }, { src: { x: 503, y: 44, w: 297, h: 356 } }];
-/** 液晶と、その周り（ケースの絵の 7 単位）の枠だけ（画面だけ）。 */
-const ScreenOnly = [{ src: { x: LcdRegion.x - 7, y: LcdRegion.y - 7, w: LcdRegion.w + 14, h: LcdRegion.h + 14 } }];
-/** 「画面だけ」の高さの、幅に対する割合。 */
-export const ScreenOnlyRatio = ScreenOnly[0].src.h / ScreenOnly[0].src.w;
+// 表示の形ごとの部品：ケースの絵（layout.js の座標。系統で変わる）のうち、どの範囲を切り出して並べるか。
+/** 縦長の画面で分ける所：左（液晶と文字キー）の幅と、右（関数と数字のキー）の左上（キーの間の隙間と、右のキーの印字の上）。 */
+const SplitAt = { G850: [506, 503, 44], E200: [551, 548, 67], G815: [536, 532, 72] };
+/**
+ * 表示の形の部品。
+ * @param {string} mode "whole"（ケース全体）・"split"（左右の 2 つ）・"screen"（液晶と、その周りの 7 単位の枠だけ）。
+ * @returns {{src: {x: number, y: number, w: number, h: number}}[]}
+ */
+function piecesOf(mode) {
+  if (mode === "screen") return [{ src: { x: LcdRegion.x - 7, y: LcdRegion.y - 7, w: LcdRegion.w + 14, h: LcdRegion.h + 14 } }];
+  if (mode !== "split") return [{ src: { x: 0, y: 0, w: CanvasWidth, h: CanvasHeight } }];
+  const [left, x, y] = SplitAt[family];
+  return [{ src: { x: 0, y: 0, w: left, h: CanvasHeight } }, { src: { x, y, w: CanvasWidth - x, h: CanvasHeight - y } }];
+}
+/** 「画面だけ」の高さの、幅に対する割合（いまの系統で）。 */
+export const screenOnlyRatio = () => (LcdRegion.h + 14) / (LcdRegion.w + 14);
 /** split で上下に並べる部品の間（css 単位）。 */
 const Gap = 6;
 
@@ -29,13 +36,14 @@ export class Screen {
   /**
    * 描く先とキーを受け取る。大きさが決まるまで描けないので、作ったら resize() を呼ぶ。
    * @param {HTMLCanvasElement} canvas 描く先の canvas。
-   * @param {object[]} keys キーの並び（layout.js の keysG850() の戻り値）。
-   * @param {string} [model="PC-G850V"] 外観（casedraw.js の drawCase）。
+   * 系統と外観は layout.js のいまの系統（初めは PC-G850 系）と model。替えるときは {@link Screen#setModel}。
+   * @param {HTMLCanvasElement} canvas 描く先の canvas。
+   * @param {string} [model="PC-G850V"] 外観（layout.js の Appearances の名前）。
    */
-  constructor(canvas, keys, model = "PC-G850V") {
+  constructor(canvas, model = "PC-G850V") {
     this.canvas = canvas;
     this.g = canvas.getContext("2d");
-    this.keys = keys;
+    this.keys = keysOf(model);
     this.model = model;
     this.pressed = new Set();
     this.levels = new Uint8Array(Width * Height); // ドットごとの濃さを、MaxLevel 段に丸めたもの
@@ -75,15 +83,26 @@ export class Screen {
     this.lcdDirty = this.dirty = true;
   }
   /**
-   * 外観を変える（ROM を替えたとき）。ケースの絵を描き直す。
-   * @param {string} model "PC-G850"・"PC-G850S"・"PC-G850V"・"PC-G850VS"。
+   * 系統と外観を変える（ROM を替えたとき）。キーを作り直し、ケースの絵を描き直す。系統が変わるとケースの絵の
+   * 形も変わるので、そのときは呼んだ側で大きさを決め直す（ui/view.js の layout）。
+   * @param {string} model layout.js の Appearances[look] の名前。
+   * @param {string} [look] 系統（layout.js の setFamily の名前）。省けばいまの系統のまま。
+   * @returns {boolean} 系統が変わったか。
    */
-  setModel(model) {
-    if (model === this.model) return;
+  setModel(model, look = family) {
+    const changed = look !== family;
+    if (!changed && model === this.model) return false;
+    if (changed) setFamily(look);
     this.model = model;
-    if (!this.pieces.length) return; // 大きさが決まる前：resize() が描く
-    this.renderCase();
-    this.lcdDirty = this.dirty = true;
+    this.keys = keysOf(model);
+    this.pressed.clear();
+    if (!this.pieces.length) return changed; // 大きさが決まる前：resize() が描く
+    if (changed) this.resize(this.cssW, this.cssH, this.mode, this.dpr);
+    else {
+      this.renderCase();
+      this.lcdDirty = this.dirty = true;
+    }
+    return changed;
   }
   /**
    * ケースの絵の 1 単位が、canvas の何ピクセルになるか（液晶のある最初の部品の倍率×devicePixelRatio）。
@@ -169,7 +188,7 @@ export class Screen {
   }
   /**
    * キーを押した絵にする・戻す。変わったときだけ描き直しの印を付ける。
-   * @param {string} id キーの id（keysG850() の id。keyboard.js の Names のキーの名前と同じ）。
+   * @param {string} id キーの id（layout.js の keysOf() の id。keyboard.js の Names のキーの名前と同じ）。
    * @param {boolean} down true で押した絵。
    */
   setPressed(id, down) {
@@ -208,7 +227,7 @@ export class Screen {
           keyClip(g, k);
           g.clip();
           g.drawImage(this.bareImg, this.caseAt.x, this.caseAt.y, caseW, caseH);
-          drawKey(g, k, true, false);
+          drawKey(g, k, true, false, this.model);
           g.restore();
         }
       g.restore();
@@ -219,7 +238,7 @@ export class Screen {
    * canvas の css 座標 (x, y) にあるキー。なければ null。
    * @param {number} x canvas の左端からの css 単位の位置。
    * @param {number} y canvas の上端からの css 単位の位置。
-   * @returns {object | null} keysG850() のキー。キーの上の印字まで当たりに含める。
+   * @returns {object | null} keysOf() のキー。キーの上の印字まで当たりに含める。
    */
   hit(x, y) {
     for (const p of this.pieces) {
@@ -268,7 +287,7 @@ export class Screen {
  *   置く位置 ox・oy（css 単位）。
  */
 function placePieces(mode, w, h) {
-  const pieces = (mode === "split" ? Split : mode === "screen" ? ScreenOnly : Whole).map(p => ({ src: p.src }));
+  const pieces = piecesOf(mode);
   if (mode === "split") {
     // 上（液晶と文字キー）は幅に合わせ、下（関数と数字のキー）は残りの高さと幅で大きくする。
     const [upper, lower] = pieces;

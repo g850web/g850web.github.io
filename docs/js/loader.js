@@ -3,7 +3,7 @@
 // ROM を使っているときは純正のモニタと BASIC にキーで打ち（romload.js）、ROM なしなら内蔵の本体に直接置く。
 import { sourceImage, SourceError, decodeText } from "./basicfile.js";
 import { parseHex } from "./builtin/monitor.js";
-import { hex4 } from "./core.js";
+import { PackageFamilies, hex4 } from "./core.js";
 import { tr } from "./lang.js";
 import { parsePackage, runCommand } from "./package.js";
 import { romLoad, romLoadPackage, romReserve } from "./romload.js";
@@ -69,15 +69,18 @@ export function reason(problem) {
  * プログラムを読み込む手順を作る。ファイルを読んで確かめるところまでで、本体にはまだ何もしない。
  * @param {string} name ファイルの名前。
  * @param {Uint8Array} bytes 中身。
- * @param {{run?: boolean, at?: number | null, call?: number | null}} [options] run：読み込んだら実行するか（初めは true）。
- *   at：BIN を置く番地。call：機械語を呼ぶ番地（BIN は置いた番地、HEX はいちばん前の番地、.g850 は 0100h が初め）。
+ * @param {{run?: boolean, at?: number | null, call?: number | null, core?: {family: string, keywords?: [string, number][]}}} [options]
+ *   run：読み込んだら実行するか（初めは true）。at：BIN を置く番地。call：機械語を呼ぶ番地（BIN は置いた番地、HEX は
+ *   いちばん前の番地、.g850 は 0100h が初め）。core：読み込む先の本体（.g850 の系統と BASIC のキーワードの表を合わせる。
+ *   省けば PC-G850 系）。
  * @returns {{kind: string, summary: string, call: number | null, range?: number[], load: (input: import("./keyboard.js").KeyInput) => Promise<string | null>}}
  *   kind：種類。summary：読み込んだものの説明。call：呼ぶ番地（BASIC で呼ばないなら null）。range：BIN・HEX の置く
  *   範囲（初めと終わりの番地）。
  *   load：本体に置いて実行する（置けなかった理由の名前を返す。reason() で言葉にする）。
  * @throws {Error} ファイルが読めないとき（知らせる文）。
  */
-export function planLoad(name, bytes, { run = true, at = null, call = null } = {}) {
+export function planLoad(name, bytes, { run = true, at = null, call = null, core = null } = {}) {
+  const family = core?.family ?? "G850";
   const kind = kindOf(name, bytes);
   if (kind === "g850") {
     let pkg;
@@ -86,11 +89,11 @@ export function planLoad(name, bytes, { run = true, at = null, call = null } = {
     } catch (e) {
       throw new Error(tr(`${name} は .g850 として読めません（${e.message}）。`, `${name} is not a valid .g850 file (${e.message}).`));
     }
-    if (pkg.family !== 0)
+    if (PackageFamilies[pkg.family] !== family)
       throw new Error(
         tr(
-          `${name} は PC-G850 系でない機種の ROM で作られた .g850 です。`,
-          `${name} was made on a ROM of another family than the PC-G850 series.`,
+          `${name} は ${familyName(PackageFamilies[pkg.family])} の ROM で作られた .g850 です（今の本体は ${familyName(family)}）。`,
+          `${name} was made on a ROM of ${familyName(PackageFamilies[pkg.family])} (this machine is ${familyName(family)}).`,
         ),
       );
     const parts = [];
@@ -108,7 +111,7 @@ export function planLoad(name, bytes, { run = true, at = null, call = null } = {
   if (kind === "bas") {
     let made;
     try {
-      made = sourceImage(decodeText(bytes));
+      made = sourceImage(decodeText(bytes), core?.keywords);
     } catch (e) {
       if (!(e instanceof SourceError)) throw e;
       const { line, character, error } = e.cause;
@@ -161,6 +164,14 @@ export function planLoad(name, bytes, { run = true, at = null, call = null } = {
       return problem;
     },
   };
+}
+
+/**
+ * 系統の名前（知らせる文に使う）。
+ * @param {string} family core.js の PackageFamilies の名前。
+ */
+function familyName(family) {
+  return { E200: tr("PC-E200 系", "the PC-E200 series"), G813: "PC-G813", G815: "PC-G815" }[family] ?? tr("PC-G850 系", "the PC-G850 series");
 }
 
 /**

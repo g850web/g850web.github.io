@@ -28,14 +28,14 @@ flowchart LR
 
 `native/` は、Windows・Linux 版の PC-G850 エミュレータの `src/native` と同じファイルです。ただし、内蔵の本体のための呼び出し口（`web_api.cpp` と、`g850.h` の `io_in()`・`vram()`・`key_state()` など）は Web 版だけにあります。Z80（`z80.c`）と、PC-G850 の本体（`g850.cpp`。ポート、液晶、キー、割り込み、タイマー、ブザー）と、C の呼び出し口（`api.cpp`）があります。`sio.h` は 11 ピンの SIO の相手で、Windows・Linux 版と同じに持っていますが、Web 版ではつないでいません。`tools/build.sh` が Emscripten で `docs/g850core.js` と `docs/g850core.wasm` にします。
 
-`core.js` の `Core` が、この呼び出し口を JavaScript から使う形にします。本体は 8MHz で数え、液晶は 144×48 ドット、RAM は 32KB（0000h〜7FFFh）です。状態の保存（`snapshot()`・`restore()`）は RAM と本体の中身をまとめたもので、`ui/saving.js` がブラウザに残します。
+`core.js` の `Core` が、この呼び出し口を JavaScript から使う形にします。本体は PC-G850 系なら 8MHz、液晶は 144×48 ドット（PC-E200 系・G813・G815 は 4MHz、144×32 ドット。ROM の中身で系統を見分ける）、RAM は 32KB（0000h〜7FFFh）です。状態の保存（`snapshot()`・`restore()`）は RAM と本体の中身をまとめたもので、`ui/saving.js` がブラウザに残します。
 
 ## `docs/js/`：ページの部品によらない処理
 
 | ファイル | 中身 |
 |---|---|
 | `app.js` | 始まり。起動だけをする |
-| `core.js` | コア（wasm）の呼び出し、ROM の形の見分け |
+| `core.js` | コア（wasm）の呼び出し、ROM の系統の見分け、系統ごとの違い（クロック、液晶の行、BASIC キー、ROM の命令の表） |
 | `keyboard.js` | キーの名前とコード（g800 の順）、記号を打つときのキー、キー入力の待ち行列（`when()` で本体の様子を待つ） |
 | `loader.js` | プログラムのファイルの読み込み（BAS・BIN・HEX・.g850 の見分け、置き方、実行）、インテル HEX を書く |
 | `basicfile.js` | テキストの BASIC と本体の形の行き来（内蔵の本体の `tokenizer.js` を使う）、RAM の BASIC と機械語の区画の大きさを読む |
@@ -47,7 +47,7 @@ flowchart LR
 | `screen.js` | 画面全体。表示の切り替え、押した位置からキーを探すこと、押したキーの絵 |
 | `afterimage.js` | 液晶のドットの濃さの変わり方（実機に近い残像） |
 | `lcd.js` | 液晶のドットと表示シンボルの描き方 |
-| `layout.js`・`casedraw.js` | ケースの色と位置の表（Windows・Linux 版の `PocketLayout.cs` から）、ケースとキーの描き方（`PocketView.cs` から） |
+| `layout.js`・`casedraw.js` | 系統ごと（PC-G850 系・E200 系・G815）のケースの色と位置の表と外観の一覧（Windows・Linux 版の `PocketLayout.cs` から）、ケースとキーの描き方（`PocketView.cs` から） |
 | `store.js` | ブラウザの中への保存 |
 | `recorder.js` | 録画 |
 | `lang.js` | 日本語と英語の切り替え |
@@ -57,7 +57,7 @@ flowchart LR
 | ファイル | 中身 |
 |---|---|
 | `dom.js`・`message.js` | 要素を取る・ボタンに動きを付ける、知らせる文 |
-| `machine.js` | 動かしている本体と、いまの状態（`app`）、外観の一覧 |
+| `machine.js` | 動かしている本体と、いまの状態（`app`） |
 | `mainloop.js` | メインループ |
 | `controls.js` | タッチ、PC のキーボード、貼り付け、コントローラー |
 | `touchpad.js` | 「ゲーム」の表示の十字キーとボタン |
@@ -66,7 +66,7 @@ flowchart LR
 | `toolbar.js` | 一時停止、残像、リセット、初期化 |
 | `saving.js` | 本体の状態の保存（ROM ごと）、タブの間の引き継ぎ |
 | `urlprogram.js` | URL のプログラムの指定（`bas=`・`z=`・`reserve=` など）を読む、URL のファイルを読む（控えを残す）、ほかのファイルが使う `params`（`view=` は `view.js`、`rom=` は `romwindow.js`、`lang=` は `index.html` の初めのスクリプトが読む） |
-| `romwindow.js` | ROM と外観を選ぶ画面 |
+| `romwindow.js` | ROM と外観を選ぶ画面、ROM に合う外観にする |
 | `programs.js` | プログラムの読み込みと、もう一度の実行を始める |
 | `loadwindow.js` | プログラムを読み込む画面、ページに落としたファイル |
 | `savewindow.js` | プログラムを保存する画面 |

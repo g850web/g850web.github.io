@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // 表示の切り替え（ケース全体・2 段・画面だけ・ゲーム）と、画面の絵の大きさ。
-import { ScreenOnlyRatio } from "../screen.js";
+import { screenOnlyRatio } from "../screen.js";
 import * as store from "../store.js";
 import { $ } from "./dom.js";
 import { screen } from "./machine.js";
@@ -34,7 +34,7 @@ export function layout() {
  * @param {number} height 高さ。
  */
 function layoutGame(width, height) {
-  const lcd = Math.min(width * ScreenOnlyRatio, height - Math.min(height * PadShare, PadHeight)),
+  const lcd = Math.min(width * screenOnlyRatio(), height - Math.min(height * PadShare, PadHeight)),
     pad = height - lcd;
   screen.resize(Math.max(200, width), Math.max(50, lcd), "screen");
   $("touchPad").style.height = `${pad}px`;

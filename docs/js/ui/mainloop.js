@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // メインループ：毎フレーム、本体を進めて画面に描く。
-import { CpuHz } from "../core.js";
 import { pollPads } from "./controls.js";
 import { updateKeySettings } from "./keysettings.js";
 import { afterimage, app, input, screen, sound } from "./machine.js";
@@ -34,7 +33,7 @@ function frame(now) {
       // 前のフレームから経った時間の分だけ進め、作られた音を鳴らす。貼り付けの間は速く進め、音は捨てる
       // （キーを押す長さは本体の時間で数えるので、ROM には同じに見える）。
       const speed = input.queue.length > PasteQueue ? PasteSpeed : 1;
-      input.run(Math.round(CpuHz * dt * sound.pace * speed));
+      input.run(Math.round(app.core.clockHz * dt * sound.pace * speed));
       const samples = app.core.audio();
       if (sound.running && speed === 1) sound.push(samples);
     } catch (e) {

@@ -3,18 +3,19 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import createG850 from "../docs/g850core.js";
-import { Core, CpuHz } from "../docs/js/core.js";
+import { Core } from "../docs/js/core.js";
 import { KeyInput, Codes } from "../docs/js/keyboard.js";
 import { romLoad, romLoadPackage } from "../docs/js/romload.js";
 import { parsePackage } from "../docs/js/package.js";
+import { sourceImage } from "../docs/js/basicfile.js";
 
 if (!process.argv[2]) {
-  console.log("skip: give a PC-G850 series ROM file");
+  console.log("skip: give a ROM file");
   process.exit(0);
 }
 const core = new Core(await createG850(), new Uint8Array(readFileSync(process.argv[2])));
 const input = new KeyInput(() => core);
-const sec = s => input.run(Math.round(CpuHz * s));
+const sec = s => input.run(Math.round(core.clockHz * s));
 const idle = () => {
   while (!input.idle) sec(0.05);
   sec(0.3);
@@ -43,13 +44,20 @@ const type = text => {
 sec(2);
 type("Y\n"); // 初めての起動は「MEMORY CLEAR O.K.?」を聞く
 // BASIC のプログラム（区画を広げると ROM が後ろへずらす）を入れておき、ずれても壊れないかを見る。
-input.tap(Codes.BASIC);
+input.tap(Codes[core.basicKey]);
 idle();
+if (!(core.symbols() & 2)) input.tap(Codes[core.basicKey]); // 行は PRO モードで打つ（RUN モードでは入らない）
+idle();
+assert.ok(core.symbols() & 2, "PRO mode");
 type("NEW\n");
-for (let n = 10; n <= 400; n += 10) type(`${n} PRINT "${"X".repeat(40)}"\n`);
+const typed = [`5 IF A=1 THEN 10 ELSE GOSUB 20:CLS`];
+for (let n = 10; n <= 400; n += 10) typed.push(`${n} PRINT "${"X".repeat(40)}"`);
+for (const line of typed) type(`${line}\n`);
 const start = word(0x79e1),
   end = word(0x79e3),
   program = core.dump(start, end - start + 1);
+// ROM が打った行をしまった形と、読み込みで作る形（ROM の命令の表で）が同じか。= は機種ごとのキーで打つ。
+assert.deepEqual([...program.subarray(1, -1)], [...sourceImage(typed.join("\n"), core.keywords).basic], "typed lines match the tokenizer");
 
 // A を表示して戻る：LD A,41h / CALL BE62h / RET
 const code = Uint8Array.of(0x3e, 0x41, 0xcd, 0x62, 0xbe, 0xc9);
@@ -68,12 +76,12 @@ assert.deepEqual(core.dump(word(0x79e1), program.length), program, "BASIC のプ
 assert.equal(core.symbols() & 3, 0, "モニタのまま");
 
 // 走っているプログラムを止め、足りている区画には USER で区画を出すだけ（区画は縮めない）。
-input.tap(Codes.BASIC); // モニタから RUN、もう 1 回で PRO
-input.tap(Codes.BASIC);
+input.tap(Codes[core.basicKey]); // モニタから RUN、もう 1 回で PRO
+input.tap(Codes[core.basicKey]);
 idle();
 assert.equal(core.symbols() & 3, 2, "PRO");
 type("NEW\n10 GOTO 10\n");
-input.tap(Codes.BASIC);
+input.tap(Codes[core.basicKey]);
 idle();
 type("RUN\n");
 assert.equal(await load([{ at: 0x200, data: code }], null), null);
@@ -89,10 +97,10 @@ assert.equal(await load([{ at: 0x100, data: code }], 0x100), null);
 
 // ---- .g850：BASIC を替え、区画を広げ（ROM がプログラムをずらす）、RUN で機械語と BASIC が動く ----
 idle();
-input.tap(Codes.BASIC);
+input.tap(Codes[core.basicKey]);
 idle();
 for (let i = 0; i < 3 && !(core.symbols() & 2); i++) {
-  input.tap(Codes.BASIC);
+  input.tap(Codes[core.basicKey]);
   idle();
 }
 type("NEW\n10 CALL &H100\n20 POKE &H120,42\n");
@@ -101,7 +109,7 @@ const lines = core.dump(word(0x79e1) + 1, word(0x79e3) - word(0x79e1) - 1),
 type("NEW\n10 PRINT 0\n");
 assert.equal(await load([{ at: 0x100, data: code }], null), null); // モニタに入る
 type("USER00FF\n");
-input.tap(Codes.BASIC);
+input.tap(Codes[core.basicKey]);
 idle();
 assert.equal(word(0x7ffe), 0x100, "区画を返した");
 let packed;

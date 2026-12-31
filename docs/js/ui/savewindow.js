@@ -2,7 +2,7 @@
 // 「プログラムを保存する」の画面（dlgSave）。BASIC（本体の形の .G850 かテキストの .BAS）、メモリの範囲（.BIN か
 // .HEX）、機械語の区画と BASIC（.G850。PC 版の「ステータス保存」と同じ形）をファイルにする。
 import { areaSize, listText, programBytes } from "../basicfile.js";
-import { hex4 } from "../core.js";
+import { PackageFamilies, hex4 } from "../core.js";
 import { tr } from "../lang.js";
 import { intelHex } from "../loader.js";
 import { makePackage } from "../package.js";
@@ -64,6 +64,9 @@ function updateSave() {
 for (const name of ["saveWhat", "saveForm", "saveMemoryForm"])
   for (const radio of document.querySelectorAll(`input[name=${name}]`)) radio.addEventListener("change", updateSave);
 
+/** .g850 に書く、いまの本体の系統の番号。 */
+const familyByte = () => PackageFamilies.indexOf(app.core.family);
+
 /**
  * SAVE の画面の選択から、保存するファイルの中身を作る。
  * @returns {{bytes: Uint8Array, lost: number}} lost：テキストにできず「?」にした文字の数。
@@ -73,11 +76,11 @@ function saveContents() {
   const what = chosen("saveWhat");
   if (what === "package") {
     const size = areaSize(app.core);
-    return { bytes: makePackage(app.core.dump(0x100, size), saveBasic ?? new Uint8Array(0)), lost: 0 };
+    return { bytes: makePackage(app.core.dump(0x100, size), saveBasic ?? new Uint8Array(0), familyByte()), lost: 0 };
   }
   if (what === "basic") {
-    if (chosen("saveForm") === "tokens") return { bytes: makePackage(new Uint8Array(0), saveBasic), lost: 0 };
-    const { text, unknown } = listText(saveBasic);
+    if (chosen("saveForm") === "tokens") return { bytes: makePackage(new Uint8Array(0), saveBasic, familyByte()), lost: 0 };
+    const { text, unknown } = listText(saveBasic, app.core.keywords);
     return { bytes: new TextEncoder().encode(text), lost: unknown };
   }
   const start = readHex($("saveStart").value, 0xffff, tr("始まりの番地", "Start address")),
