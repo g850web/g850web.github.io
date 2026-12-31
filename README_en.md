@@ -112,7 +112,7 @@ Press the keys on the screen or type on the PC keyboard. Letters, digits and sym
 | Enter, arrows | ENTER, arrows |
 | Ctrl+V | Send text as key presses ([Typing in programs](#typing-in-programs)) |
 
-The on-screen SHIFT stays down until the next key.
+A short press on SHIFT on the screen keeps it down until the next key. After a long press, or when another key is pressed while it is held, it comes up when you let go. The PC's Shift on its own holds the machine's SHIFT while it is down (for games that use SHIFT as a button).
 
 ### Key bindings
 
@@ -429,6 +429,7 @@ node tests/rom.test.mjs
 node tests/afterimage.test.mjs
 node tests/builtin.test.mjs
 node tests/qr.test.mjs
+node tests/keys.test.mjs
 node tests/loader.test.mjs [ROMFILE]
 node tests/boot.test.mjs ROMFILE
 node tests/romload.test.mjs ROMFILE

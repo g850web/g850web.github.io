@@ -112,7 +112,7 @@ TEXT キー（F2）でテキストエディタ、BASIC キーを 2ndF と押す�
 | Enter・矢印キー | ENTER・矢印キー |
 | Ctrl＋V | 文字列をキー入力として送る（[プログラムを打ち込む](#プログラムを打ち込む)） |
 
-画面の SHIFT は、押すと次のキーまで押したままになります。
+画面の SHIFT は、短く押すと次のキーまで押したままになります。長く押したときと、押している間にほかのキーを押したときは、指を離すと離れます。PC の Shift だけを押している間は、本体の SHIFT を押したままにします（ゲームで SHIFT をボタンとして使うため）。
 
 ### キーの割り当て
 
@@ -429,6 +429,7 @@ node tests/rom.test.mjs
 node tests/afterimage.test.mjs
 node tests/builtin.test.mjs
 node tests/qr.test.mjs
+node tests/keys.test.mjs
 node tests/loader.test.mjs [ROMファイル]
 node tests/boot.test.mjs ROMファイル
 node tests/romload.test.mjs ROMファイル
