@@ -18,3 +18,23 @@ export const onClick = (id, action) =>
     e.preventDefault();
     action();
   });
+
+/**
+ * ラジオボタンのうち、選んでいるもの。
+ * @param {string} name ラジオボタンの name。
+ * @returns {string | undefined} 選んでいるものの value。1 つもなければ undefined。
+ */
+export const chosen = name => document.querySelector(`input[name=${name}]:checked`)?.value;
+
+/**
+ * ファイルをこの端末にダウンロードする。
+ * @param {string} name ファイルの名前。
+ * @param {Uint8Array} bytes 中身。
+ */
+export function download(name, bytes) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000); // 保存し終わるまで残す
+}

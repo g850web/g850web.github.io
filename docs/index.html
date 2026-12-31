@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <!--
       動かせるスクリプトと、読み込める先を決める（CSP）。sha256- は下のスクリプトの中身の値で、tests/files.test.mjs で
-      確かめる。
+      確かめる。connect-src は、URL のプログラムをどのサイトからでも読めるように広くしてある。
     -->
     <meta
       http-equiv="Content-Security-Policy"
       content="
         default-src 'self';
         script-src 'self' 'wasm-unsafe-eval' 'sha256-YDBDVBpyUV4aJj5mObc3kdTk082O1HNLOD3h72scaOk=';
-        connect-src 'self';
+        connect-src 'self' http: https:;
         img-src 'self' blob:;
         media-src blob:;
         manifest-src 'self' data:;
@@ -50,6 +50,7 @@
     <link rel="modulepreload" href="g850core.js" />
     <link rel="modulepreload" href="js/afterimage.js" />
     <link rel="modulepreload" href="js/audio.js" />
+    <link rel="modulepreload" href="js/basicfile.js" />
     <link rel="modulepreload" href="js/bindings.js" />
     <link rel="modulepreload" href="js/builtin/basic.js" />
     <link rel="modulepreload" href="js/builtin/bytes.js" />
@@ -79,16 +80,20 @@
     <link rel="modulepreload" href="js/core.js" />
     <link rel="modulepreload" href="js/gamepad.js" />
     <link rel="modulepreload" href="js/keyboard.js" />
-    <link rel="modulepreload" href="js/romload.js" />
     <link rel="modulepreload" href="js/lang.js" />
     <link rel="modulepreload" href="js/layout.js" />
     <link rel="modulepreload" href="js/lcd.js" />
+    <link rel="modulepreload" href="js/loader.js" />
     <link rel="modulepreload" href="js/package.js" />
+    <link rel="modulepreload" href="js/qr.js" />
     <link rel="modulepreload" href="js/recorder.js" />
+    <link rel="modulepreload" href="js/romload.js" />
     <link rel="modulepreload" href="js/screen.js" />
+    <link rel="modulepreload" href="js/share.js" />
     <link rel="modulepreload" href="js/store.js" />
     <link rel="modulepreload" href="js/ui/controls.js" />
     <link rel="modulepreload" href="js/ui/dom.js" />
+    <link rel="modulepreload" href="js/ui/fields.js" />
     <link rel="modulepreload" href="js/ui/helpwindow.js" />
     <link rel="modulepreload" href="js/ui/homescreen.js" />
     <link rel="modulepreload" href="js/ui/keysettings.js" />
@@ -97,14 +102,18 @@
     <link rel="modulepreload" href="js/ui/mainloop.js" />
     <link rel="modulepreload" href="js/ui/message.js" />
     <link rel="modulepreload" href="js/ui/offline.js" />
+    <link rel="modulepreload" href="js/ui/programs.js" />
     <link rel="modulepreload" href="js/ui/recordwindow.js" />
     <link rel="modulepreload" href="js/ui/romwindow.js" />
+    <link rel="modulepreload" href="js/ui/savewindow.js" />
     <link rel="modulepreload" href="js/ui/saving.js" />
+    <link rel="modulepreload" href="js/ui/sharewindow.js" />
     <link rel="modulepreload" href="js/ui/toolbar.js" />
     <link rel="modulepreload" href="js/ui/touchpad.js" />
     <link rel="modulepreload" href="js/ui/urlprogram.js" />
     <link rel="modulepreload" href="js/ui/view.js" />
     <link rel="modulepreload" href="js/ui/volume.js" />
+    <link rel="modulepreload" href="js/ui/xwindow.js" />
     <link rel="icon" href="favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="icon-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -124,9 +133,26 @@
     </svg>
     <header id="bar">
       <span class="title">PokeComG850<small>Web</small></span>
+      <button
+        id="btnProgram"
+        title="プログラムを読み込む（BAS・BIN・HEX・G850）"
+        data-en-title="Load a program (BAS, BIN, HEX, G850)"
+      >
+        📂<span class="wide"> LOAD</span>
+      </button>
+      <button
+        id="btnSave"
+        title="プログラムを保存する（BASIC・機械語）"
+        data-en-title="Save a program (BASIC or machine code)"
+      >
+        💾<span class="wide"> SAVE</span>
+      </button>
       <button id="btnPause">⏸</button>
       <button id="btnSound" aria-expanded="false" aria-controls="volume">🔊</button>
       <button id="btnRecord" hidden><span class="rec"></span><span id="recordTime"></span></button>
+      <button id="btnShare" title="URL・QR コードで共有" data-en-title="Share by URL or QR code">
+        <svg class="icon" aria-hidden="true"><use href="#iconShare" /></svg>
+      </button>
       <button id="btnFull" hidden>⛶</button>
       <select
         id="viewMode"
@@ -156,11 +182,6 @@
           <path
             d="M2 7.500h20v9H2v-2.500a2 2 0 0 0 0-4zM6 7.500V4M10 7.500V4M14 7.500V4M18 7.500V4M6 16.500V20M10 16.500V20M14 16.500V20M18 16.500V20"
           />
-        </svg>
-      </button>
-      <button id="btnLoad" title="機械語を読み込む" data-en-title="Load machine code">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 3v12M7 10l5 5 5-5M4 15v5h16v-5" />
         </svg>
       </button>
       <button id="btnAfterimage">
@@ -222,9 +243,13 @@
           <li lang="ja">できたアイコンから開く。</li>
           <li lang="en">Open the new icon.</li>
         </ol>
+        <p id="homeProgram" class="notice"></p>
         <p class="small" lang="ja">いまの ROM と RAM の中身は、アイコンの側に引き継がれません。</p>
         <p class="small" lang="en">The ROM and RAM in use now are not carried over to the icon.</p>
         <div class="buttons">
+          <button id="homeWithProgram" hidden>
+            <span lang="ja">プログラム付きで開き直す</span><span lang="en">Reopen with the program</span>
+          </button>
           <button id="homeClose" class="primary"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
         </div>
       </form>
@@ -370,52 +395,257 @@
       </form>
     </dialog>
 
-    <dialog id="dlgLoad">
+    <dialog id="dlgProgram">
       <form method="dialog">
-        <h2><span lang="ja">機械語を読み込む</span><span lang="en">Load machine code</span></h2>
-        <p lang="ja">
-          インテル HEX（.hex・.ihx）か、機械語をそのまま並べたファイル（.bin など）を RAM に置き、機械語モニタに入ります。機械語の区画（モニタの
-          USER）が足りなければ広げます。ROM を使っているときは、動いているプログラムを止め、純正のモニタにキーで MON・USER・G を打ちます。
-          .g850（PC 版の「ステータス保存」で作る、機械語の区画と BASIC のプログラム）は、BASIC のプログラムを替えて区画を広げ、BASIC
-          に戻ります（置く番地は使わず、実行は BASIC があれば RUN、なければ実行する番地を CALL。空なら 0100h）。
-        </p>
-        <p lang="en">
-          Puts an Intel HEX file (.hex, .ihx) or a raw file of machine code (.bin and others) into RAM and enters the
-          machine-code monitor. The machine-code area (USER in the monitor) grows if it is too small. With a ROM, it stops
-          the running program and types MON, USER and G into the monitor of the ROM. A .g850 file (the machine-code area
-          and the BASIC program, made by "Save state" of the PC version) takes the place of the BASIC program, widens the
-          area and goes back to BASIC (the load address is not used; it is run with RUN when it has BASIC, else with CALL at the run address, 0100h when empty).
-        </p>
+        <h2><span lang="ja">プログラムを読み込む</span><span lang="en">Load a program</span></h2>
+        <div id="progAgain" hidden>
+          <p>
+            <span lang="ja">RAM のプログラムをもう一度実行</span><span lang="en">Run the program in RAM again</span>
+          </p>
+          <p class="again">
+            <button id="againBasic" type="button">BASIC (RUN)</button>
+            <button id="againCall" type="button">
+              <span lang="ja">機械語 (CALL)</span><span lang="en">Machine code (CALL)</span>
+            </button>
+            <label
+              >&amp;H
+              <input
+                id="againAddress"
+                class="hex"
+                size="5"
+                maxlength="4"
+                spellcheck="false"
+                autocomplete="off"
+                aria-label="CALL する番地"
+                data-en-aria-label="CALL address"
+            /></label>
+          </p>
+          <p id="againMsg" class="small"></p>
+        </div>
         <p>
           <label
-            ><span lang="ja">ファイル</span><span lang="en">File</span><br /><input
+            ><span lang="ja">ファイル（.BAS ・ .BIN ・ .HEX ・ .G850）</span
+            ><span lang="en">File (.BAS, .BIN, .HEX or .G850)</span><br /><input
               type="file"
-              id="loadFile"
-              accept=".hex,.ihx,.bin,.g850,.HEX,.IHX,.BIN,.G850"
+              id="progFile"
+              accept=".bas,.BAS,.txt,.TXT,.bin,.BIN,.hex,.HEX,.ihx,.IHX,.g850,.G850"
           /></label>
         </p>
         <p>
           <label
-            ><span lang="ja">置く番地（16 進。HEX はファイルの番地に置く）</span
-            ><span lang="en">Address (hexadecimal; HEX files go to their own addresses)</span>
-            <input id="loadAt" value="0100" size="5" maxlength="4" autocomplete="off"
+            ><span lang="ja">または URL</span><span lang="en">or URL</span><br /><input
+              type="url"
+              id="progUrl"
+              placeholder="https://raw.githubusercontent.com/…/GAME.BAS"
+              spellcheck="false"
+              autocomplete="off"
           /></label>
         </p>
         <p>
           <label
-            ><input type="checkbox" id="loadRun" checked /><span lang="ja">読み込んだら実行する（モニタの G）</span
-            ><span lang="en">Run it after loading (G in the monitor)</span></label
-          ><br />
-          <label
-            ><span lang="ja">実行する番地（空なら、いちばん前の番地）</span
-            ><span lang="en">Run address (empty: the first address)</span>
-            <input id="loadRunAt" size="5" maxlength="4" autocomplete="off"
-          /></label>
+            ><span lang="ja">または BASIC のソースを貼り付け</span><span lang="en">or paste BASIC source</span
+            ><br /><textarea
+              id="progSource"
+              rows="6"
+              spellcheck="false"
+              placeholder='10 PRINT "HELLO"&#10;20 GOTO 10'
+            ></textarea>
+          </label>
         </p>
-        <p id="loadMsg" class="small error"></p>
+        <p>
+          <label
+            ><input type="checkbox" id="progRun" checked /> <span lang="ja">読み込んだら実行する</span
+            ><span lang="en">Run it after loading</span></label
+          >
+        </p>
+        <div class="fields">
+          <label
+            ><span lang="ja">BIN を置く番地（16 進。空なら 0100、7000.BIN のような名前ならその番地）</span
+            ><span lang="en">BIN address (hex; empty: 0100, or the name such as 7000.BIN)</span
+            ><input id="progAt" class="hex" size="5" maxlength="4" spellcheck="false" autocomplete="off"
+          /></label>
+          <label
+            ><span lang="ja">機械語を実行する番地（16 進。空なら置いた所の先頭）</span
+            ><span lang="en">Run address of machine code (hex; empty: where it starts)</span
+            ><input id="progCall" class="hex" size="5" maxlength="4" spellcheck="false" autocomplete="off"
+          /></label>
+        </div>
+        <p class="small" lang="ja">
+          URL は GitHub などのファイルを読めます（Google ドライブや Dropbox の共有リンクは読めません）。
+        </p>
+        <p class="small" lang="en">URLs of files on GitHub work; shared links of Google Drive and Dropbox do not.</p>
+        <p id="progMsg" class="small error"></p>
         <div class="buttons">
-          <button id="loadClose"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
-          <button id="loadGo" class="primary"><span lang="ja">読み込む</span><span lang="en">Load</span></button>
+          <button id="progLink" type="button" class="link">
+            <span lang="ja">ソースの URL・QR を作る</span><span lang="en">Make a URL and QR code of the source</span>
+          </button>
+          <button id="progCancel" type="button"><span lang="ja">やめる</span><span lang="en">Cancel</span></button>
+          <button id="progLoad" class="primary"><span lang="ja">読み込む</span><span lang="en">Load</span></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="dlgSave">
+      <form method="dialog">
+        <h2><span lang="ja">プログラムを保存する</span><span lang="en">Save a program</span></h2>
+        <div class="choices">
+          <label
+            ><input type="radio" name="saveWhat" value="basic" checked />
+            <span lang="ja">RAM にある BASIC のプログラム</span><span lang="en">The BASIC program in RAM</span
+            ><span id="saveBasicNow"></span
+          ></label>
+          <div class="fields" id="saveBasicFields">
+            <label
+              ><input type="radio" name="saveForm" value="tokens" checked />
+              <span lang="ja">本体の形（.G850。元のまま残る）</span
+              ><span lang="en">The machine's form (.G850; nothing is lost)</span></label
+            >
+            <label
+              ><input type="radio" name="saveForm" value="text" /> <span lang="ja">テキスト（PC で編集できる）</span
+              ><span lang="en">Text (can be edited on a PC)</span></label
+            >
+          </div>
+          <label
+            ><input type="radio" name="saveWhat" value="memory" />
+            <span lang="ja">機械語（メモリの範囲）</span><span lang="en">Machine code (a range of memory)</span></label
+          >
+          <div class="fields" id="saveMemoryFields">
+            <label
+              ><span lang="ja">始まりの番地（16 進）</span><span lang="en">Start address (hex)</span
+              ><input id="saveStart" class="hex" maxlength="4" spellcheck="false" autocomplete="off"
+            /></label>
+            <label
+              ><span lang="ja">終わりの番地（16 進）</span><span lang="en">End address (hex)</span
+              ><input id="saveEnd" class="hex" maxlength="4" spellcheck="false" autocomplete="off"
+            /></label>
+            <label
+              ><input type="radio" name="saveMemoryForm" value="bin" checked />
+              <span lang="ja">BIN（中身だけ）</span><span lang="en">BIN (the bytes only)</span></label
+            >
+            <label
+              ><input type="radio" name="saveMemoryForm" value="hex" />
+              <span lang="ja">インテル HEX（番地も入る）</span><span lang="en">Intel HEX (with the addresses)</span></label
+            >
+            <span id="saveFrom" class="small"></span>
+          </div>
+          <label
+            ><input type="radio" name="saveWhat" value="package" />
+            <span lang="ja">機械語の区画と BASIC のプログラム（.G850）</span
+            ><span lang="en">The machine-code area and the BASIC program (.G850)</span
+            ><span id="savePackageNow"></span
+          ></label>
+        </div>
+        <p>
+          <label
+            ><span lang="ja">ファイルの名前</span><span lang="en">File name</span
+            ><input id="saveName" class="hex" maxlength="32" spellcheck="false" autocomplete="off" /></label
+          ><span id="saveExtension">.G850</span>
+        </p>
+        <p class="small" lang="ja">.G850 は、このエミュレータと PC 版で読み込めます（PC 版の「ステータス保存」と同じ形）。</p>
+        <p class="small" lang="en">
+          A .G850 file loads into this emulator and into the PC version (the form of "Save state" there).
+        </p>
+        <p id="saveMsg" class="notice" role="status"></p>
+        <div class="buttons">
+          <button id="saveCancel" type="button"><span lang="ja">やめる</span><span lang="en">Cancel</span></button>
+          <button id="saveFile" class="primary"><span lang="ja">保存</span><span lang="en">Save</span></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="dlgShare">
+      <form method="dialog">
+        <h2><span lang="ja">URL・QR コードで共有</span><span lang="en">Share by URL or QR code</span></h2>
+        <p>
+          <span lang="ja">開くとすぐにプログラムが動く URL を作ります。</span
+          ><span lang="en">Makes a URL that runs a program when it is opened.</span>
+        </p>
+        <div id="shareWhat" class="choices"></div>
+        <p class="checks">
+          <label
+            ><input type="checkbox" id="shareRun" checked /> <span lang="ja">読み込んだら実行する</span
+            ><span lang="en">Run it after loading</span></label
+          >
+          <label
+            ><span lang="ja">開いたときの表示</span><span lang="en">View when opened</span>
+            <select id="shareView">
+              <option value="whole" data-en="Whole">全体</option>
+              <option value="split" data-en="Split">2段</option>
+              <option value="screen" data-en="Screen only">画面だけ</option>
+              <option value="game" data-en="Game">ゲーム</option>
+            </select></label
+          >
+        </p>
+        <div class="fields">
+          <label
+            ><span lang="ja">機械語を実行する番地（16 進）</span><span lang="en">Run address of machine code (hex)</span
+            ><input id="shareCall" class="hex" maxlength="4" spellcheck="false" autocomplete="off"
+          /></label>
+          <span id="shareCallNote" class="small"></span>
+          <label
+            ><input type="checkbox" id="shareReserve" /> <span lang="ja">機械語の区画を広げる</span
+            ><span lang="en">Widen the machine-code area</span></label
+          >
+          <label
+            ><input id="shareReserveSize" class="hex" maxlength="4" spellcheck="false" autocomplete="off" />
+            <span lang="ja">h バイトまで（16 進。0100h から。小さくはしない）</span
+            ><span lang="en">h bytes (hex, from 0100h; it never shrinks)</span></label
+          >
+          <span id="shareAreaNow" class="small"></span>
+        </div>
+        <textarea id="shareUrl" rows="3" readonly spellcheck="false"></textarea>
+        <p id="shareInfo" class="small"></p>
+        <div class="buttons">
+          <button id="shareCopy" class="primary">
+            <span lang="ja">URL をコピー</span><span lang="en">Copy URL</span>
+          </button>
+          <button id="shareShort"><span lang="ja">短縮 URL を作る</span><span lang="en">Make short URL</span></button>
+          <button id="shareX"><span lang="ja">X で共有</span><span lang="en">Share on X</span></button>
+          <button id="shareSend" hidden>
+            <span lang="ja">ほかのアプリで送る</span><span lang="en">Send with another app</span>
+          </button>
+        </div>
+        <p class="small" lang="ja">
+          「短縮 URL を作る」と「X で共有」では、URL を外部の短縮サービス <b>is.gd</b> に送ります。
+        </p>
+        <p class="small" lang="en">
+          "Make short URL" and "Share on X" send the URL to <b>is.gd</b>, an outside service.
+        </p>
+        <p class="small" id="shareXNote"></p>
+        <p id="shareMsg" class="small"></p>
+        <div class="qr">
+          <canvas
+            id="shareQr"
+            width="1"
+            height="1"
+            aria-label="URL の QR コード"
+            data-en-aria-label="QR code of the URL"
+          ></canvas>
+        </div>
+        <p id="shareQrNote" class="small center"></p>
+        <div class="buttons">
+          <button id="shareClose"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="dlgX">
+      <form method="dialog">
+        <h2><span lang="ja">X に投稿する</span><span lang="en">Post on X</span></h2>
+        <img
+          id="xImage"
+          alt="投稿に付ける、本体の画面と QR コードの画像"
+          data-en-alt="The picture for the post: the screen and the QR code"
+        />
+        <ol class="steps">
+          <li lang="ja">下のボタンで、この画像をコピーして X を開く。</li>
+          <li lang="en">Press the button below to copy this picture and open X.</li>
+          <li lang="ja">X の文の欄で <kbd class="pasteKey">Ctrl+V</kbd> を押して貼り付ける。</li>
+          <li lang="en">Press <kbd class="pasteKey">Ctrl+V</kbd> in the text box on X.</li>
+        </ol>
+        <p id="xMsg" class="notice" role="status"></p>
+        <div class="buttons">
+          <button id="xClose"><span lang="ja">閉じる</span><span lang="en">Close</span></button>
+          <button id="xOpen" class="primary">
+            <span lang="ja">画像をコピーして X を開く</span><span lang="en">Copy the picture and open X</span>
+          </button>
         </div>
       </form>
     </dialog>

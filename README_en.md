@@ -18,6 +18,9 @@ On a phone, scan this QR code to open it.
 - **Runs your own ROM too.** PC-G850, G850S, G850V and G850VS ROMs work. No ROM is included. The ROM you choose is stored only in that device's browser and is never sent anywhere.
 - **Four looks.** Independently of the ROM, choose the case colour and model name ([Case](#case)).
 - **Keeps the RAM.** Next time you open it, you carry on where you left off. It is saved separately for each ROM (and for no ROM).
+- **Loads program files.** BAS (text), BIN, HEX and the PC version's .g850. BASIC goes straight into RAM in the machine's own form.
+- **Programs in the URL.** A program is loaded and run when the page opens.
+- **Sharing.** A program you loaded, or the BASIC program in RAM, becomes a URL to pass on as a QR code or a short URL.
 - **Type BASIC programs by pasting.** It is typed key by key, with the machine running fast meanwhile.
 - **Phone friendly.** Tap the keys on the screen. In portrait, the case is shown in two parts.
 - **Works offline.** Once opened, it runs without a connection.
@@ -34,7 +37,11 @@ On a phone, scan this QR code to open it.
 - [Getting started](#getting-started)
 - [Buttons](#buttons)
 - [Keys](#keys)
+- [Loading a program](#loading-a-program)
+- [Saving a program](#saving-a-program)
 - [Typing in programs](#typing-in-programs)
+- [Programs in the URL](#programs-in-the-url)
+- [Sharing](#sharing)
 - [Views](#views) ([Afterimage](#afterimage), [Colors](#colors))
 - [Case](#case)
 - [Recording](#recording)
@@ -68,19 +75,21 @@ Press 2ndF and then BASIC for the assembler (ASMBL), or 2ndF and then TEXT (F2) 
 
 | No. | &nbsp;&nbsp;&nbsp;&nbsp;Button&nbsp;&nbsp;&nbsp;&nbsp; | What it does |
 |---|---|---|
-| 1 | <img src="images/button-pause.png" alt="Pause" height="28"> | Pause. Press again to go on |
-| 2 | <img src="images/button-sound.png" alt="Volume" height="28"> | Show the volume control. The bar sets the volume, the button on its left mutes. Press again or anywhere else to close |
-| 3 | <img src="images/button-record.png" alt="Record" height="28"> | Start [recording](#recording). Press again to stop |
-| 4 | <img src="images/button-full.png" alt="Full screen" height="28"> | [Full screen](#full-screen) |
-| 5 | <img src="images/en/button-view.png" alt="View" height="28"> | [Switch the view](#views) |
-| 6 | <img src="images/button-keys.png" alt="Key bindings" height="28"> | Change the [key bindings](#key-bindings) |
-| 7 | <img src="images/button-reset.png" alt="Reset" height="28"> | Reset the machine ([the RAM can be kept](#saving-reset-and-erasing)) |
-| 8 | <img src="images/button-rom.png" alt="ROM" height="28"> | [Choose the ROM](#using-your-own-rom) and the [case](#case) |
-| 9 | <img src="images/button-load.png" alt="Load machine code" height="28"> | [Load machine code](#loading-machine-code) |
-| 10 | <img src="images/button-afterimage.png" alt="Afterimage" height="28"> | Use the [realistic afterimage](#afterimage). Press again to stop |
-| 11 | <img src="images/button-help.png" alt="Help" height="28"> | Help. Also switches the [language](#language) and [colors](#colors), and erases the machine |
+| 1 | <img src="images/button-program.png" alt="LOAD" height="28"> | [Load a program](#loading-a-program) |
+| 2 | <img src="images/button-save.png" alt="SAVE" height="28"> | [Save a program](#saving-a-program) |
+| 3 | <img src="images/button-pause.png" alt="Pause" height="28"> | Pause. Press again to go on |
+| 4 | <img src="images/button-sound.png" alt="Volume" height="28"> | Show the volume control. The bar sets the volume, the button on its left mutes. Press again or anywhere else to close |
+| 5 | <img src="images/button-record.png" alt="Record" height="28"> | Start [recording](#recording). Press again to stop |
+| 6 | <img src="images/button-share.png" alt="Share" height="28"> | [Share by URL or QR code](#sharing) |
+| 7 | <img src="images/button-full.png" alt="Full screen" height="28"> | [Full screen](#full-screen) |
+| 8 | <img src="images/en/button-view.png" alt="View" height="28"> | [Switch the view](#views) |
+| 9 | <img src="images/button-keys.png" alt="Key bindings" height="28"> | Change the [key bindings](#key-bindings) |
+| 10 | <img src="images/button-reset.png" alt="Reset" height="28"> | Reset the machine ([the RAM can be kept](#saving-reset-and-erasing)) |
+| 11 | <img src="images/button-rom.png" alt="ROM" height="28"> | [Choose the ROM](#using-your-own-rom) and the [case](#case) |
+| 12 | <img src="images/button-afterimage.png" alt="Afterimage" height="28"> | Use the [realistic afterimage](#afterimage). Press again to stop |
+| 13 | <img src="images/button-help.png" alt="Help" height="28"> | Help. Also switches the [language](#language) and [colors](#colors), and erases the machine |
 
-On a phone held upright, button 6 is hidden. Turn the phone sideways to see it.
+On a narrow screen, LOAD and SAVE show only their pictures too. On a phone held upright, button 9 is hidden. Turn the phone sideways to see it.
 
 Progress and errors show over the bottom of the page for a while.
 
@@ -138,6 +147,46 @@ You can also pick one of two sets, then change single buttons:
 | X, Y | 5, 0 | SHIFT, 2ndF |
 | Back | ON / BREAK | ON / BREAK |
 
+## Loading a program
+
+Press "LOAD", give the program in one of these ways and press "Load". It works both without a ROM and with your own ROM.
+
+<img src="images/en/program.png" alt="The dialog for loading a program" width="560">
+
+- **File**: choose a BAS, BIN, HEX or G850 file on the device.
+- **URL**: give where the file is.
+- **BASIC source**: paste the text. "Make a URL and QR code of the source" makes a URL and QR code with that source in the [Sharing](#sharing) dialog; closing it brings you back here.
+
+Untick "Run it after loading" to load without running. On a PC you can also drop a file on the page (it runs straight away).
+
+- **BAS (BASIC in text)** is put into the machine's own form (tokens) and takes the place of the current program (as if every line had been typed in PRO mode; the variables are kept). It is run with `RUN`. The text may be UTF-8 or Shift_JIS, with half-width kana. Lines without a line number are left out and counted (a file with more such lines than numbered ones, or a web page, is refused). A character the machine does not have, or a line that is too long, is reported with its line, and nothing changes.
+- **BIN** is a raw file of machine code. It goes to "BIN address" (hex). When that is empty, a name such as `7000.BIN` gives the address; otherwise it is 0100h.
+- **HEX** is Intel HEX (.hex, .ihx). It goes to the addresses written in it.
+- **G850** is the machine-code area and the BASIC program, made by "Save state" of the PC version (Windows, Linux) of the emulator or by "SAVE" here. It takes the place of the BASIC program, widens the machine-code area to the size it had when saved, and writes the area from 0100h. Only files made on a PC-G850 series ROM load.
+
+For BIN and HEX, a machine-code area (`USER` in the monitor) that is too small grows first; then the code is put in place and the machine enters the monitor. It is run with `G` in the monitor (at "Run address of machine code", or where the code starts if that is empty). A G850 file is run with `RUN` when it has BASIC, else with `CALL` at the machine-code area (0100h when the run address is empty; not when the area is all 00h). Code must fit within 0100h-7FFFh and in the space left by the BASIC program and the variables. The area only grows; it never shrinks.
+
+With your own ROM, a running program is stopped with ON/BRK, and `MON`, `USER`, `G`, `RUN` and so on are typed into the ROM's monitor and BASIC as key presses (they show on the screen as typed). When the RAM is empty and the machine asks `MEMORY CLEAR O.K.?`, Y is answered first. If a machine-code program is running and does not stop, loading fails: reset and try again.
+
+### Running it again
+
+With a program in RAM, "Run the program in RAM again" shows at the top of the "LOAD" dialog. It starts a program that has ended without loading it again. Pressed while the program runs, it stops it and starts from the top.
+
+- **BASIC (RUN)**: runs the BASIC program in RAM with `RUN`.
+- **Machine code (CALL)**: `CALL`s the address beside it. It holds the address you `CALL`ed last or the address of the machine code loaded last (if neither, 0100h when the machine-code area holds something), and you can change it. After you load another program, the address you `CALL`ed before is not used.
+
+## Saving a program
+
+"SAVE" makes a file of the program in the machine and saves (downloads) it to the device. "LOAD" loads the file again.
+
+<img src="images/en/save.png" alt="The dialog for saving a program" width="560">
+
+- **BASIC**: the program in RAM now, in one of two forms.
+  - **The machine's form**: the tokens as they are, as `.G850` (without the machine-code area). Nothing is lost, and the PC version loads it too.
+  - **Text**: `.BAS`, to read and edit in a text editor on a PC. Half-width kana are kept, but graphic characters and the like become "?".
+- **Machine code**: a range of memory (start and end addresses in hex) as `.BIN` (the bytes only) or `.HEX` (Intel HEX, with the addresses). At first it holds the range of the BIN or HEX loaded last, or the machine-code area.
+- **The machine-code area and the BASIC program**: the area from 0100h and the BASIC program together, as `.G850`. It is the form of "Save state" in the PC version.
+
 ## Typing in programs
 
 Press Ctrl+V (⌘V on a Mac) on the page to send text, such as a BASIC program, to the machine as key presses. For a BASIC program, switch to PRO with the BASIC key first.
@@ -148,21 +197,62 @@ Press Ctrl+V (⌘V on a Mac) on the page to send text, such as a BASIC program, 
 - A tab becomes four spaces. Characters the machine's keys cannot type (such as kana and kanji) are left out, and you are told how many.
 - Up to 4,096 characters go at once.
 
-Loading BASIC program files is not in this version ([Not in this version](#not-in-this-version)). Machine-code files [can be loaded](#loading-machine-code).
+A long program goes in without waiting for the typing when pasted into "BASIC source" in "LOAD" ([Loading a program](#loading-a-program)).
 
-### Loading machine code
+## Programs in the URL
 
-You can load a file of machine code into RAM, both without a ROM and with your own ROM.
+Add these to the URL of the site to load a program when it opens.
 
-1. Press the down-arrow button at the top (9 in [Buttons](#buttons)).
-2. Choose an Intel HEX file (.hex, .ihx) or a raw file of machine code (.bin and others). A .bin file goes to "Address" (hexadecimal, 0100 at first); a HEX file goes to the addresses written in it.
-3. Press "Load".
+| Write | Meaning |
+|---|---|
+| `?bas=GAME.BAS` | Loads BASIC in text and RUNs it |
+| `?bin=GAME.BIN` | Puts a BIN in place and runs it (`G` in the monitor) |
+| `?file=GAME.HEX` | The kind of file is told by its extension and contents (HEX, G850 and so on) |
+| `&at=7000` | Address to put the BIN at (hex) |
+| `&call=7000` | Address to run the machine code at (hex) |
+| `&reserve=1000` | Before loading, widens the machine-code area from 0100h to this size (bytes in hex; it never shrinks). Works without a program too |
+| `&run=0` | Loads without running |
+| `?basic=10%20PRINT%201` | BASIC source itself (URL-encoded) |
+| `?z=…&n=GAME.BAS` | A program compressed into the URL (made by "Share") |
+| `&view=screen` | Opens in the screen-only view (`whole`: the whole case, `split`: in two parts, `game`: the game view) |
+| `&rom=builtin` | Runs without a ROM even if you saved your own |
+| `&lang=en` | Shows the page in English (`ja`: Japanese) |
 
-If the machine-code area (`USER` in the monitor) is too small, it grows first; then the code is put in place and the machine enters the monitor. With "Run it after loading" ticked, the monitor calls it with `G` (at "Run address", or the first address if that is empty). The code must fit within 0100h-7FFFh and in the space left by the BASIC program and the variables.
+Example: <https://g850web.github.io/?bas=samples/HELLO.BAS> (loads and runs the sample HELLO.BAS)
 
-With your own ROM, a running BASIC program is stopped with ON/BRK, and `MON`, `USER` and `G` are typed into the ROM's monitor as key presses (they show on the screen as typed). The area only grows; it never shrinks. If a machine-code program is running and does not stop, loading fails: press RESET and try again.
+The URL of a file is a path relative to the page, or a URL on another site. Another site has to allow loading from other sites. GitHub does: `github.com/…/raw/…` and `github.com/…/blob/…` URLs are turned into `raw.githubusercontent.com` ones before loading.
 
-A `.g850` file made by "Save state" of the PC version of the emulator (the machine-code area and the BASIC program together) loads with the same button. It takes the place of the BASIC program, widens the machine-code area to the size it had when saved, puts the code in and goes back to BASIC (the load address is not used). With "Run it after loading" ticked, `RUN` is typed when it has BASIC, else `CALL` at the run address (0100h when empty; not when the machine-code area is all 00h). Only files made on a PC-G850 series ROM load.
+With a program in the URL, the RAM is not saved on this device (what was saved before is kept as it was).
+
+## Sharing
+
+The share button makes a URL that loads and runs a program as soon as it is opened, and the QR code of that URL.
+
+<img src="images/en/share.png" alt="The dialog that makes the URL and QR code" width="560">
+
+You can share:
+
+- the program loaded last (by its URL, if it is a file on another site)
+- the BASIC program in RAM now (in the machine's own form, so graphic characters are kept)
+- the BASIC source pasted into "LOAD" (when you come from "Make a URL and QR code of the source" there)
+- no program (just this site)
+
+"View when opened" chooses the view of the page: whole, split, screen only or game (`view=`). "Game" suits games played on a phone.
+
+For machine code you can give the run address (leave it empty to choose automatically). You can also give the size to widen the machine-code area to (`reserve=`).
+
+The program itself is compressed with deflate, written in base64url and put in `z` in the URL. Nothing is stored on a server. If the URL is long, "Make short URL" shortens it (up to 5,000 characters). In a URL over 4,000 characters, `z` goes after `#` (`?n=GAME.BAS#z=…`). Only this button and "Share on X" send the URL to the outside service [is.gd](https://is.gd/).
+
+The longer the URL, the finer the squares of the QR code. For BASIC source over about 400 bytes, a short URL gives a coarser QR code that is easier to scan. About 9,000 bytes of source fit in a URL that can be shortened. For a larger program, put the file on GitHub or a similar place, load it by its URL and then share: the URL stays short whatever the size.
+
+### Share on X
+
+"Share on X" makes a short URL and a picture with the screen of the machine and the QR code to post on X. The screen is as it was when you pressed the share button. It is left out when you share pasted source.
+
+<img src="images/en/share-x.png" alt="The dialog for posting on X" width="560">
+
+- PC: it shows the picture and the steps. Press "Copy the picture and open X", then press Ctrl+V (⌘V on a Mac) in the text box of the post page to attach the picture. The post page of X cannot take a picture any other way.
+- Phone: it hands the picture and text to the share menu. Choose X in the list.
 
 ## Views
 
@@ -235,7 +325,9 @@ After stopping, play it back to check. "Save" makes a file. Closing throws the r
 Once you have opened the site, the browser keeps the emulator, so it runs without a connection next time. "Works offline too." in "?" means it is ready.
 
 - The ROM you chose and the RAM are kept in the browser too.
+- When the URL names a program on another site, a copy of the file is kept (the newest 20), and used when there is no connection. A URL with the program itself in it works even the first time.
 - Home-screen icons work the same way. On an iPhone, the icon is set up separately from the browser, so open it from the icon once while online.
+- Short URLs and sharing on X need a connection.
 - If you do not open it for a long time, the browser may delete what it kept. Then open it again while online.
 
 When there is a new version, "A new version is ready." appears. "Update" saves the RAM and reopens with the new version. With "Later", the new version starts after you close all the pages and open it again.
@@ -264,7 +356,7 @@ Press the ROM button (the chip) at the top and choose a file with "Choose a ROM"
 BASIC and machine-code programs run. Instead of the machine's ROM, the emulator does the following itself.
 
 - **BASIC**: typing, editing (the PRO mode list and the edit form) and running programs, calculations, the screen, graphics (`PSET`, `LINE`, `CIRCLE`, `PAINT`, `GPRINT` and so on), sound (`BEEP`), and statements such as `IF...THEN...ELSE...ENDIF`, `SWITCH`, `REPEAT` and `WHILE`.
-- **Calls from machine code**: the published ROM entry points (showing characters, reading keys and so on). Write machine code with `POKE` or [load it from a file](#loading-machine-code), and run it with `CALL` or `G` in the monitor.
+- **Calls from machine code**: the published ROM entry points (showing characters, reading keys and so on). Write machine code with `POKE` or [load it from a file](#loading-a-program), and run it with `CALL` or `G` in the monitor.
 - **Machine-code monitor**: enter it with `MON`. `USER` (reserve the machine-code area) and `G` (call an address) work. The BASIC key goes back to BASIC.
 
 The following do not work. For them, run [your own ROM](#using-your-own-rom).
@@ -295,13 +387,12 @@ How it was made, what it was based on and what was kept the same as the original
 
 ## Saving, reset and erasing
 
-- **Saving**: the RAM is saved in the browser every 10 seconds and when you leave the page, and you carry on from there next time. It is saved separately for each ROM. With several tabs open, you carry on from the tab used last.
+- **Saving**: the RAM is saved in the browser every 10 seconds and when you leave the page, and you carry on from there next time. It is saved separately for each ROM. With several tabs open, you carry on from the tab used last. With a program in the URL, nothing is saved.
 - **Reset**: ⟲ at the top, or the RESET hole on the machine. The machine asks `MEMORY CLEAR O.K.? (Y/N)`: press N to keep the RAM, Y to clear it (as on the real machine). Without a ROM it does not ask, and keeps the RAM.
 - **Erase**: "Erase RAM and start afresh" at the bottom of "?". Everything in RAM (BASIC programs and so on) is lost, and the machine asks `MEMORY CLEAR O.K.?` as on its first start (without a ROM it does not ask, and starts with empty RAM).
 
 ## Not in this version
 
-- No loading or saving of program files (BAS and so on), no programs in the URL, no sharing. BASIC programs can be typed in by [pasting](#typing-in-programs). Machine-code files (BIN, HEX) [can be loaded](#loading-machine-code).
 - The 11-pin port (SIO, printer, cassette) is not connected.
 - PC-E200 series, PC-G813, G815 and other ROMs are not supported.
 
@@ -336,6 +427,8 @@ node tests/files.test.mjs
 node tests/rom.test.mjs
 node tests/afterimage.test.mjs
 node tests/builtin.test.mjs
+node tests/qr.test.mjs
+node tests/loader.test.mjs [ROMFILE]
 node tests/boot.test.mjs ROMFILE
 node tests/romload.test.mjs ROMFILE
 ```

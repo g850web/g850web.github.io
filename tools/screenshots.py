@@ -95,15 +95,17 @@ PC_KEYS = {
 
 # 上に並ぶボタン（左から）：要素の id → 画像の名前。
 BUTTONS = {
+    "btnProgram": "program",
+    "btnSave": "save",
     "btnPause": "pause",
     "btnSound": "sound",
     "btnRecord": "record",
+    "btnShare": "share",
     "btnFull": "full",
     "viewMode": "view",
     "btnKeys": "keys",
     "btnReset": "reset",
     "btnRom": "rom",
-    "btnLoad": "load",
     "btnAfterimage": "afterimage",
     "btnHelp": "help",
 }
@@ -336,6 +338,32 @@ def basic():
         s.save("basic-4.png", clip=s.lcd())
 
 
+def dialogs(lang):
+    """LOAD・SAVE・共有・X の画面。URL のサンプルを読み込んで動かしてから撮る（短縮 URL は作らず、元の URL を使う）。"""
+    with Shot((700, 1200), lang=lang, query="?bas=samples/HELLO.BAS", clear=False) as s:
+        s.page.wait_for_function("g850.input.idle && document.querySelector('#status').hidden", timeout=60000)
+        s.wait(3)
+        s.quiet()
+        s.page.evaluate("document.querySelector('#stage').style.visibility = 'hidden'")
+        s.page.click("#btnProgram")
+        s.page.evaluate("document.activeElement?.blur()")
+        s.save("program.png", selector="#dlgProgram")
+        s.page.click("#progCancel")
+        s.page.click("#btnSave")
+        s.page.evaluate("document.activeElement?.blur()")
+        s.save("save.png", selector="#dlgSave")
+        s.page.click("#saveCancel")
+        s.page.click("#btnShare")
+        s.wait(0.8)
+        s.page.evaluate("document.activeElement?.blur()")
+        s.save("share.png", selector="#dlgShare")
+        s.page.click("#shareX")
+        s.page.wait_for_selector("#dlgX[open]")
+        s.wait(0.8)
+        s.page.evaluate("document.activeElement?.blur()")
+        s.save("share-x.png", selector="#dlgX")
+
+
 def rom(lang):
     with Shot((700, 1100), lang=lang) as s:
         s.quiet()
@@ -406,7 +434,7 @@ if __name__ == "__main__":
     site_qr()
     with ThreadPoolExecutor(4) as pool:
         jobs |= {f.__name__: pool.submit(f) for f in (basic, afterimage)}
-        for f in (graph, phone, game_view, light, keyboard, buttons, button_icons, bindings, rom, iphone):
+        for f in (graph, phone, game_view, light, keyboard, buttons, button_icons, bindings, rom, dialogs, iphone):
             jobs |= {f"{f.__name__} {lang}": pool.submit(f, lang) for lang in ("ja", "en")}
     with ThreadPoolExecutor(1) as alone:  # 録画は、ほかの撮影と重なると動画が短くなることがある
         jobs |= {f"record {lang}": alone.submit(record, lang) for lang in ("ja", "en")}

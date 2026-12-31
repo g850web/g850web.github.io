@@ -317,6 +317,18 @@ export class BuiltinCore extends Core {
     return null;
   }
   /**
+   * 機械語の区画を、0100h から size バイトより小さければ広げる（モニタの USER と同じ。小さくはしない）。
+   * @param {number} size 区画の大きさ（バイト）。
+   * @returns {"off" | "memory" | null} 広げられなかった理由。足りていたか、広げたら null。
+   */
+  reserve(size) {
+    const { monitor } = this.basic,
+      end = UserStart + size - 1;
+    if (this.off) return "off";
+    if ((monitor.userEnd ?? UserStart - 1) >= end) return null;
+    return monitor.reserve(end) ? null : "memory";
+  }
+  /**
    * ROM の入口の結果をレジスタに置いて、呼んだところへ戻る。
    * @param {{a?: number, bc?: number, de?: number, hl?: number, carry?: boolean, zero?: boolean}} [out]
    *   変えるレジスタ（ないものはそのまま）。

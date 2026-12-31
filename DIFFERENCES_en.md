@@ -17,7 +17,7 @@ When you need the real machine's behaviour, run it with [your own ROM](README_en
 
 ## Where to put machine code
 
-`USER` in the machine-code monitor (`MON`) reserves a machine-code area from 0100h. The BASIC program moves up behind it, so the area never overlaps the BASIC program or the variables. The syntax, the screen, the largest size and what happens in RAM are the same as on the original (checked on the original ROM). Put code there with `POKE` or [load it from a file](README_en.md#loading-machine-code), and run it with `CALL` or `G` in the monitor.
+`USER` in the machine-code monitor (`MON`) reserves a machine-code area from 0100h. The BASIC program moves up behind it, so the area never overlaps the BASIC program or the variables. The syntax, the screen, the largest size and what happens in RAM are the same as on the original (checked on the original ROM). Put code there with `POKE` or [load it from a file](README_en.md#loading-a-program), and run it with `CALL` or `G` in the monitor.
 
 ## After reloading the page
 

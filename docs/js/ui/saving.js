@@ -34,7 +34,8 @@ let superseded = false,
 // { taking: 本体 } は使い始めたこと、{ saved: 本体 } は、それを受けて状態を保存し終えたこと。
 const tabs = globalThis.BroadcastChannel ? new BroadcastChannel("pc-g850-web") : null;
 tabs?.addEventListener("message", async e => {
-  if (!app.booted || !app.core || superseded || document.hasFocus() || e.data.taking !== stateKey()) return;
+  if (!app.booted || !app.core || app.programSession || superseded || document.hasFocus() || e.data.taking !== stateKey())
+    return;
   await saveState();
   superseded = true;
   tabs.postMessage({ saved: stateKey() });
@@ -71,13 +72,13 @@ function stateKey() {
 }
 
 /**
- * いまの状態をこの端末に保存する。起動が終わっていない、本体がない、ほかのタブが使っている、
+ * いまの状態をこの端末に保存する。起動が終わっていない、本体がない、URL のプログラムで開いた、ほかのタブが使っている、
  * 前に保存してから本体が動いていない、状態を保存できないときは何もしない。
  * 10 秒ごと、ページから離れたとき・閉じるとき、ROM を切り替える前に呼ぶ。
  * @returns {Promise<void>}
  */
 export async function saveState() {
-  if (!stateReady || superseded || checking || !app.core || app.core.cycles === savedCycles) return;
+  if (!stateReady || superseded || checking || app.programSession || !app.core || app.core.cycles === savedCycles) return;
   const bytes = app.core.snapshot();
   if (!bytes) return;
   const before = stateMark,
@@ -149,7 +150,7 @@ function switchTo(saved) {
  * @returns {Promise<void>}
  */
 async function takeOver() {
-  if (!stateReady || checking || !app.core) return;
+  if (!stateReady || checking || app.programSession || !app.core) return;
   checking = true; // 確かめ終わるまで、このタブの古い状態で上書きしない
   try {
     await announce();

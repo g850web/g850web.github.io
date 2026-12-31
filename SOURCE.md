@@ -37,7 +37,11 @@ flowchart LR
 | `app.js` | 始まり。起動だけをする |
 | `core.js` | コア（wasm）の呼び出し、ROM の形の見分け |
 | `keyboard.js` | キーの名前とコード（g800 の順）、記号を打つときのキー、キー入力の待ち行列（`when()` で本体の様子を待つ） |
-| `romload.js` | ROM を使っているときの機械語の読み込み（純正のモニタに `MON`・`USER`・`G` をキーで打つ） |
+| `loader.js` | プログラムのファイルの読み込み（BAS・BIN・HEX・.g850 の見分け、置き方、実行）、インテル HEX を書く |
+| `basicfile.js` | テキストの BASIC と本体の形の行き来（内蔵の本体の `tokenizer.js` を使う）、RAM の BASIC と機械語の区画の大きさを読む |
+| `package.js` | .g850 ファイル（機械語の区画と BASIC。PC 版と同じ形）を読む・作る |
+| `romload.js` | ROM を使っているときの読み込み（純正のモニタと BASIC に `MON`・`USER`・`G`・`RUN` をキーで打つ） |
+| `share.js`・`qr.js` | 共有する URL（圧縮、短縮 URL）、X に付ける画像、QR コード |
 | `bindings.js`・`gamepad.js` | キーの割り当て、コントローラーの読み取り |
 | `audio.js`・`audio-worklet.js` | 音（後者は音のスレッドで動く） |
 | `screen.js` | 画面全体。表示の切り替え、押した位置からキーを探すこと、押したキーの絵 |
@@ -61,9 +65,13 @@ flowchart LR
 | `volume.js` | 音のボタンと音量の調整 |
 | `toolbar.js` | 一時停止、残像、リセット、初期化 |
 | `saving.js` | 本体の状態の保存（ROM ごと）、タブの間の引き継ぎ |
-| `urlprogram.js` | URL の指定（`view=`・`lang=`）を読む |
+| `urlprogram.js` | URL の指定（`bas=`・`z=`・`view=`・`lang=` など）を読む、URL のファイルを読む（控えを残す） |
 | `romwindow.js` | ROM と外観を選ぶ画面 |
-| `loadwindow.js` | 機械語を読み込む画面 |
+| `programs.js` | プログラムの読み込みと、もう一度の実行を始める |
+| `loadwindow.js` | プログラムを読み込む画面、ページに落としたファイル |
+| `savewindow.js` | プログラムを保存する画面 |
+| `sharewindow.js`・`xwindow.js` | URL・QR コードで共有する画面、X に投稿する手順 |
+| `fields.js` | 入力欄の値を読む |
 | `recordwindow.js` | 録画のボタンと保存の画面 |
 | `keysettings.js` | キーの割り当ての画面（PC のキーボードとコントローラーのタブ） |
 | `homescreen.js` | 全画面、ホーム画面のアイコン |

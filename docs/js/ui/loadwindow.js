@@ -1,126 +1,157 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// 機械語・.g850 を読み込む画面（dlgLoad）。区画を取るのは、ROM なしなら内蔵の本体のモニタ、ROM ありなら純正のモニタ（romload.js）。
-import { hex4, parseHex } from "../builtin/monitor.js";
+// 「プログラムを読み込む」の画面（dlgProgram）と、ページに落としたファイルの読み込み。手順は programs.js と ../loader.js。
+import { areaSize, programBytes } from "../basicfile.js";
+import { hex4 } from "../core.js";
 import { tr } from "../lang.js";
-import { parsePackage, runCommand } from "../package.js";
-import { romLoad, romLoadPackage } from "../romload.js";
+import { MaxProgramBytes, TooLarge } from "../share.js";
 import { $, onClick } from "./dom.js";
-import { app, input } from "./machine.js";
+import { readHex } from "./fields.js";
+import { app } from "./machine.js";
 import { notify } from "./message.js";
+import { rerun, startProgram } from "./programs.js";
+import { openShare } from "./sharewindow.js";
+import { fetchProgram } from "./urlprogram.js";
 
-/** 16 進の番地を読む。 @param {string} text @returns {number | null} 空なら null、16 進でなければ NaN。 */
-function address(text) {
-  const t = text.trim();
-  if (!t) return null;
-  return /^[0-9A-Fa-f]{1,4}$/.test(t) ? parseInt(t, 16) : NaN;
-}
-
-/** 読み込めなかった理由の言葉（romLoad・core.load などが返す名前ごと）。 */
-const reasons = () => ({
-  off: tr("電源を入れてから読み込んでください。", "Turn the machine on first."),
-  empty: tr("ファイルに中身がありません。", "The file is empty."),
-  range: tr(
-    "0100h〜7FFFh に入るように置いてください（0100h より前は本体が使います）。",
-    "Place it within 0100h-7FFFh (the machine uses the RAM below 0100h).",
-  ),
-  memory: tr(
-    "入りきりません。BASIC のプログラムや変数を減らしてください。",
-    "It does not fit. Make the BASIC program or the variables smaller.",
-  ),
-  busy: tr(
-    "BASIC とモニタに入れませんでした（機械語のプログラムが止まらないときなど）。RESET してから読み込んでください。",
-    "Could not get into BASIC and the monitor (a machine-code program may not stop). Press RESET and load again.",
-  ),
+onClick("btnProgram", () => {
+  $("progFile").value = $("progUrl").value = "";
+  $("progMsg").textContent = "";
+  showAgain();
+  $("dlgProgram").showModal();
 });
 
-onClick("btnLoad", () => {
-  $("loadMsg").textContent = "";
-  $("dlgLoad").showModal();
-});
-
-onClick("loadClose", () => $("dlgLoad").close());
-
-onClick("loadGo", async () => {
-  const file = $("loadFile").files[0],
-    core = app.core,
-    say = text => ($("loadMsg").textContent = text);
-  if (!core) return;
-  if (!file) return say(tr("ファイルを選んでください。", "Choose a file."));
-  if (/\.g850$/i.test(file.name)) return loadPackage(file.name, new Uint8Array(await file.arrayBuffer()), say);
-  const at = address($("loadAt").value) ?? 0x100,
-    runAt = address($("loadRunAt").value);
-  if (Number.isNaN(at) || Number.isNaN(runAt))
-    return say(tr("番地は 16 進の 4 桁までで書いてください。", "Write addresses in hexadecimal, up to 4 digits."));
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let parts;
-  if (/\.(hex|ihx)$/i.test(file.name)) {
-    try {
-      parts = parseHex(new TextDecoder().decode(bytes));
-    } catch (error) {
-      return say(tr(`インテル HEX として読めません（${error.message}）。`, `Not a valid Intel HEX file (${error.message}).`));
-    }
-  } else parts = [{ at, data: bytes }];
-  const used = parts.filter(p => p.data.length),
-    first = Math.min(...used.map(p => p.at)),
-    run = $("loadRun").checked ? (runAt ?? first) : null,
-    rom = !core.builtin;
-  let problem;
-  if (rom) {
-    // ROM のモニタに打ち終わるまで、画面を開けたままにしてキーを受けない。
-    say(tr("ROM のモニタに打っています…", "Typing into the monitor of the ROM..."));
-    $("loadGo").disabled = true;
-    problem = await romLoad(input, parts, run).finally(() => ($("loadGo").disabled = false));
-    say("");
-  } else problem = core.load(parts, run);
-  if (problem) return say(reasons()[problem]);
-  if (!rom) input.clear();
-  $("dlgLoad").close();
-  const end = Math.max(...used.map(p => p.at + p.data.length)) - 1;
-  notify(
-    tr(
-      `${file.name} を ${hex4(first)}h〜${hex4(end)}h に読み込みました。`,
-      `Loaded ${file.name} at ${hex4(first)}h-${hex4(end)}h.`,
-    ),
-  );
-});
+// ---- もう一度実行 ------------------------------------------------------------------------------
+/**
+ * その番地に何か入っているか（使っていない RAM は、同じ値が続く）。
+ * @param {number} address 番地。
+ * @returns {boolean}
+ */
+const written = address => new Set(app.core.dump(address, Math.min(16, 0x8000 - address))).size > 1;
 
 /**
- * .g850（機械語の区画と BASIC のプログラム。package.js）を読み込む。置く番地の欄は使わない。「読み込んだら実行する」なら、
- * BASIC の行があれば RUN、なければ実行する番地（空なら 0100h）を CALL する（区画がすべて 00h なら呼ばない）。
- * @param {string} name ファイルの名前。
- * @param {Uint8Array} bytes ファイルの中身。
- * @param {(text: string) => void} say 画面に理由を出す。
+ * 「もう一度実行」を、いま RAM にあるものに合わせる（何もなければ出さない）。CALL する番地の初めの値は、最後に
+ * CALL した番地、最後に読み込んだ機械語の番地、機械語の区画の先頭（0100h。何か入っていれば）の順に決める。
  */
-async function loadPackage(name, bytes, say) {
-  const core = app.core,
-    runAt = address($("loadRunAt").value);
-  if (Number.isNaN(runAt)) return say(tr("番地は 16 進の 4 桁までで書いてください。", "Write addresses in hexadecimal, up to 4 digits."));
-  let pkg;
-  try {
-    pkg = parsePackage(bytes);
-  } catch (error) {
-    return say(tr(`.g850 ファイルとして読めません（${error.message}）。`, `Not a valid .g850 file (${error.message}).`));
-  }
-  if (pkg.family !== 0)
-    return say(tr("PC-G850 系でない機種の ROM で作られた .g850 です。", "This .g850 was made on a ROM of another family than the PC-G850 series."));
-  const command = $("loadRun").checked ? runCommand(pkg, runAt ?? 0x100) : null;
-  let problem;
-  if (!core.builtin) {
-    say(tr("ROM に打っています…", "Typing into the ROM..."));
-    $("loadGo").disabled = true;
-    problem = await romLoadPackage(input, pkg, command).finally(() => ($("loadGo").disabled = false));
-    say("");
-  } else {
-    problem = core.loadPackage(pkg);
-    if (!problem) {
-      input.clear();
-      if (command) input.paste(`${command}\n`);
-    }
-  }
-  if (problem) return say(reasons()[problem]);
-  $("dlgLoad").close();
-  const parts = [];
-  if (pkg.lines) parts.push(tr(`BASIC ${pkg.lines} 行`, `BASIC ${pkg.lines} lines`));
-  if (pkg.areaSize) parts.push(tr(`機械語の区画 0100h〜${hex4(0xff + pkg.areaSize)}h`, `machine-code area 0100h-${hex4(0xff + pkg.areaSize)}h`));
-  notify(tr(`${name} を読み込みました（${parts.join("、")}）。`, `Loaded ${name} (${parts.join(", ")}).`));
+function showAgain() {
+  const { core } = app,
+    basic = !!core && !!programBytes(core),
+    call =
+      core && (app.lastCall ?? app.lastProgram?.call ?? (areaSize(core) && written(0x100) ? 0x100 : null));
+  $("progAgain").hidden = !basic && call == null;
+  $("againBasic").disabled = !basic;
+  $("againAddress").value = call == null ? "" : hex4(call);
+  $("againMsg").textContent = "";
 }
+
+onClick("againBasic", () => {
+  $("dlgProgram").close();
+  rerun(null);
+});
+
+onClick("againCall", () => {
+  try {
+    const call = readHex($("againAddress").value, 0xffff, tr("CALL する番地", "CALL address"));
+    if (call === null) throw new Error(tr("CALL する番地を入れてください。", "Enter the CALL address."));
+    if (call >= 0x8000 || !written(call))
+      throw new Error(tr(`${hex4(call)} に機械語のプログラムがありません。`, `There is no program at ${hex4(call)}.`));
+    $("dlgProgram").close();
+    rerun(call);
+  } catch (err) {
+    $("againMsg").textContent = err.message;
+  }
+});
+
+// Enter で「読み込む」が押されないようにする。
+$("againAddress").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  $("againCall").click();
+});
+
+// ---- 読み込む ----------------------------------------------------------------------------------
+
+/**
+ * 選んだか落としたファイルを読んで、読み込みを始める。大きすぎるか、読めない（フォルダなど）ときは、知らせる。
+ * @param {File} file ファイル。
+ * @param {object} options programs.js の startProgram() の options。
+ * @returns {Promise<void>}
+ */
+async function startFile(file, options) {
+  let bytes;
+  try {
+    if (file.size > MaxProgramBytes) throw new TooLarge();
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch (err) {
+    notify(
+      err instanceof TooLarge ? err.message : tr(`${file.name} を読めません。`, `Could not read ${file.name}.`),
+      true,
+    );
+    return;
+  }
+  startProgram(file.name, bytes, options);
+}
+
+onClick("progLoad", async () => {
+  const file = $("progFile").files[0],
+    url = $("progUrl").value.trim(),
+    source = $("progSource").value;
+  let options;
+  try {
+    options = {
+      run: $("progRun").checked,
+      at: readHex($("progAt").value, 0x7fff, tr("BIN を置く番地", "BIN address")),
+      call: readHex($("progCall").value, 0xffff, tr("実行する番地", "Run address")),
+    };
+  } catch (err) {
+    $("progMsg").textContent = err.message;
+    return;
+  }
+  if (!file && !url && !source.trim()) {
+    $("progMsg").textContent = tr("ファイル・URL・ソースのどれかを入れてください。", "Choose a file, a URL or source.");
+    return;
+  }
+  $("dlgProgram").close();
+  if (file) startFile(file, options);
+  else if (url) {
+    try {
+      const p = await fetchProgram(url);
+      startProgram(p.name, p.bytes, options, p.url);
+    } catch (err) {
+      notify(err.message, true);
+    }
+  } else startProgram("PASTE.BAS", new TextEncoder().encode(source), options);
+});
+
+// 貼り付けたソースの URL と QR コードは、共有の画面で作る（閉じると、この画面に戻る）。
+onClick("progLink", () => {
+  const source = $("progSource").value.trim().replace(/\r\n?/g, "\n");
+  $("progMsg").textContent = source
+    ? ""
+    : tr("上の欄に BASIC のソースを書いてから押してください。", "Put BASIC source in the box first.");
+  if (!source) return;
+  const options = { run: $("progRun").checked, at: null, call: null };
+  openShare({ name: "PASTE.BAS", bytes: new TextEncoder().encode(source), url: null, options });
+});
+
+onClick("progCancel", () => $("dlgProgram").close());
+
+// ---- ファイルを落とす --------------------------------------------------------------------------
+// ファイルを落としても読み込める（そのまま実行する）。ダイアログのファイルの欄に落としたときは、その欄に入る。
+
+/**
+ * ファイルの欄に落とそうとしているか。
+ * @param {DragEvent} e
+ * @returns {boolean}
+ */
+const overFileField = e => e.target instanceof Element && !!e.target.closest("input[type=file]:enabled");
+
+document.addEventListener("dragover", e => {
+  if (!overFileField(e)) e.preventDefault();
+});
+
+document.addEventListener("drop", e => {
+  if (overFileField(e)) return;
+  e.preventDefault();
+  if (document.querySelector("dialog[open]")) return;
+  const file = e.dataTransfer?.files?.[0];
+  if (file) startFile(file, { run: true, at: null, call: null });
+});

@@ -24,6 +24,19 @@ export const app = {
   booted: false,
   /** 一時停止しているか。 */
   paused: false,
+  /** プログラムを読み込んでいる途中か（programs.js）。 */
+  loading: false,
+  /**
+   * 最後に読み込んだプログラム（programs.js の startProgram()。なければ null）。共有と SAVE に使う。
+   * @type {{name: string, bytes: Uint8Array, url: string | null, options: object, kind: string, call: number | null, range: number[] | null} | null}
+   */
+  lastProgram: null,
+  /** このページの URL に入っていたプログラム（lastProgram にしたもの。なければ null）。ホーム画面のアイコンの案内に使う。 */
+  urlProgram: null,
+  /** URL でプログラムを指定して開いたか（そのときは、RAM の中身をこの端末に保存しない）。 */
+  programSession: false,
+  /** 「もう一度実行」で最後に CALL した番地（なければ null）。 */
+  lastCall: null,
 };
 
 export const sound = new Sound();

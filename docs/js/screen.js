@@ -151,6 +151,23 @@ export class Screen {
     if (changed) this.lcdDirty = this.dirty = true;
   }
   /**
+   * いまの液晶（枠を含む）だけの絵を、新しい canvas に描く（共有の画像に使う）。
+   * @param {number} width 幅（ピクセル）。高さは液晶の形で決まる。
+   * @returns {HTMLCanvasElement}
+   */
+  lcdPicture(width) {
+    const canvas = document.createElement("canvas"),
+      scale = width / LcdRegion.w,
+      lcd = new Lcd(scale);
+    canvas.width = width;
+    canvas.height = Math.round(LcdRegion.h * scale);
+    lcd.update(this.levels, this.sym);
+    const g = canvas.getContext("2d");
+    g.setTransform(scale, 0, 0, scale, -LcdRegion.x * scale, -LcdRegion.y * scale);
+    lcd.drawOn(g);
+    return canvas;
+  }
+  /**
    * キーを押した絵にする・戻す。変わったときだけ描き直しの印を付ける。
    * @param {string} id キーの id（keysG850() の id。keyboard.js の Names のキーの名前と同じ）。
    * @param {boolean} down true で押した絵。
