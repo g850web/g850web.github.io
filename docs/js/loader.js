@@ -101,7 +101,7 @@ export function planLoad(name, bytes, { run = true, at = null, call = null } = {
     return {
       kind,
       summary: parts.join(tr("、", ", ")),
-      call: pkg.basic.length ? null : (call ?? 0x100),
+      call: pkg.basic.length || !pkg.area.some(b => b) ? null : (call ?? 0x100), // runCommand() が呼ばないものは null
       load: input => loadPackage(input, pkg, command),
     };
   }

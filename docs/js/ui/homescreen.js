@@ -46,11 +46,14 @@ function showHomeGuide() {
   const inUrl = !!name && app.lastProgram === app.urlProgram;
   $("homeWithProgram").hidden = inUrl || !name;
   if (inUrl)
-    $("homeProgram").textContent = tr(`アイコンから開くと、${name} で始まります。`, `The icon will start with ${name}.`);
+    $("homeProgram").textContent = tr(
+      `アイコンから開くと、${name} で始まります（そこでの変更は、端末に保存しません）。`,
+      `The icon will start with ${name} (changes there are not saved on this device).`,
+    );
   else if (name)
     $("homeProgram").textContent = tr(
-      `${name} から始めるアイコンにするには、先に「プログラム付きで開き直す」を押してください。`,
-      `To have the icon start with ${name}, press "Reopen with the program" first.`,
+      `${name} から始めるアイコンにするには、先に「プログラム付きで開き直す」を押してください（そのアイコンでの変更は、端末に保存しません）。`,
+      `To have the icon start with ${name}, press "Reopen with the program" first (changes made from that icon are not saved on this device).`,
     );
   else
     $("homeProgram").textContent = tr(

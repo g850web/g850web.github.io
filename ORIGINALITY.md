@@ -25,7 +25,7 @@ ROM なしで動かすとき、PokeComG850Web は純正 ROM のプログラム�
   - ガジェットファクトリー「ワークエリア」 <http://park19.wakwak.com/~gadget_factory/factory/pokecom/workarea.html>
   - ver0「PC-G800 系 IOCS」 <https://ver0.sakura.ne.jp/doc/pcg800iocs.html>
 - 資料に載っていない細かい動き（表示の位置、カーソルの形と点滅、`PAINT` の模様の形、演算の優先順位の一部、エラーになる場面など）は、純正 ROM を動かして、外から見て合わせました。
-- 字形は、PokeComE500Web の内蔵の本体の字形（純正のフォントを使わずに描いたもの）を元にし、PC-G850 の文字の表に合わせて足りない字を描き足しました。
+- 字形は、PokeComE500Web（同じ作者の PC-E500 の Web エミュレータ）の内蔵の本体の字形（純正のフォントを使わずに描いたもの）を元にし、PC-G850 の文字の表に合わせて足りない字を描き足しました。
 
 ## 同じにしたもの
 

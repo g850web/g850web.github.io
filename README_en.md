@@ -67,7 +67,7 @@ Use BASIC like this. The BASIC key is F1 on the PC keyboard. The pictures below 
 
 Stop a running BASIC program with the ON (BREAK) key: Esc on the PC keyboard. For things BREAK does not stop, such as machine code, use ⟲ (reset) at the top ([Saving, reset and erasing](#saving-reset-and-erasing)).
 
-Press 2ndF and then BASIC for the assembler (ASMBL), or 2ndF and then TEXT (F2) for C (this is what the ROM does; not available without a ROM).
+TEXT (F2) opens the text editor; press 2ndF and then BASIC for the assembler (ASMBL), or 2ndF and then TEXT (F2) for C (this is what the ROM does; not available without a ROM).
 
 ## Buttons
 
@@ -157,14 +157,14 @@ Press "LOAD", give the program in one of these ways and press "Load". It works b
 - **URL**: give where the file is.
 - **BASIC source**: paste the text. "Make a URL and QR code of the source" makes a URL and QR code with that source in the [Sharing](#sharing) dialog; closing it brings you back here.
 
-Untick "Run it after loading" to load without running. On a PC you can also drop a file on the page (it runs straight away).
+Untick "Run it after loading" to load without running. On a PC you can also drop a file on the page (it runs straight away; if there is a BASIC program in RAM, you are asked first whether to replace it). Files of up to 256KB load.
 
-- **BAS (BASIC in text)** is put into the machine's own form (tokens) and takes the place of the current program (as if every line had been typed in PRO mode; the variables are kept). It is run with `RUN`. The text may be UTF-8 or Shift_JIS, with half-width kana. Lines without a line number are left out and counted (a file with more such lines than numbered ones, or a web page, is refused). A character the machine does not have, or a line that is too long, is reported with its line, and nothing changes.
+- **BAS (BASIC in text)** is put into the machine's own form (tokens) and takes the place of the current program (as if every line had been typed in PRO mode; the variables are kept). With "Run it after loading", the emulator then types `RUN`. The text may be UTF-8 or Shift_JIS, with half-width kana. Lines without a line number are left out and counted (a file with more such lines than numbered ones, or a web page, is refused). A character the machine does not have, or a line that is too long, is reported with its line, and nothing changes.
 - **BIN** is a raw file of machine code. It goes to "BIN address" (hex). When that is empty, a name such as `7000.BIN` gives the address; otherwise it is 0100h.
 - **HEX** is Intel HEX (.hex, .ihx). It goes to the addresses written in it.
-- **G850** is the machine-code area and the BASIC program, made by "Save state" of the PC version (Windows, Linux) of the emulator or by "SAVE" here. It takes the place of the BASIC program, widens the machine-code area to the size it had when saved, and writes the area from 0100h. Only files made on a PC-G850 series ROM load.
+- **G850** is the machine-code area and the BASIC program, made by "Save state" of the PC version (Windows, Linux) of the emulator or by "SAVE" here. If it has BASIC, that takes the place of the current program (otherwise the current program stays); it widens the machine-code area to the size it had when saved, and writes the area from 0100h. Only files made on a PC-G850 series ROM load.
 
-For BIN and HEX, a machine-code area (`USER` in the monitor) that is too small grows first; then the code is put in place and the machine enters the monitor. It is run with `G` in the monitor (at "Run address of machine code", or where the code starts if that is empty). A G850 file is run with `RUN` when it has BASIC, else with `CALL` at the machine-code area (0100h when the run address is empty; not when the area is all 00h). Code must fit within 0100h-7FFFh and in the space left by the BASIC program and the variables. The area only grows; it never shrinks.
+For BIN and HEX, a machine-code area (`USER` in the monitor) that is too small grows first; then the code is put in place and the machine enters the monitor. With "Run it after loading", the emulator then runs it with `G` in the monitor (at "Run address of machine code", or where the code starts if that is empty). A G850 file is run with `RUN` when it has BASIC, else with `CALL` at the machine-code area (0100h when the run address is empty; not when the area is all 00h). Code must fit within 0100h-7FFFh and in the space left by the BASIC program and the variables. The area only grows; it never shrinks.
 
 With your own ROM, a running program is stopped with ON/BRK, and `MON`, `USER`, `G`, `RUN` and so on are typed into the ROM's monitor and BASIC as key presses (they show on the screen as typed). When the RAM is empty and the machine asks `MEMORY CLEAR O.K.?`, Y is answered first. If a machine-code program is running and does not stop, loading fails: reset and try again.
 
@@ -173,7 +173,7 @@ With your own ROM, a running program is stopped with ON/BRK, and `MON`, `USER`, 
 With a program in RAM, "Run the program in RAM again" shows at the top of the "LOAD" dialog. It starts a program that has ended without loading it again. Pressed while the program runs, it stops it and starts from the top.
 
 - **BASIC (RUN)**: runs the BASIC program in RAM with `RUN`.
-- **Machine code (CALL)**: `CALL`s the address beside it. It holds the address you `CALL`ed last or the address of the machine code loaded last (if neither, 0100h when the machine-code area holds something), and you can change it. After you load another program, the address you `CALL`ed before is not used.
+- **Machine code (CALL)**: `CALL`s the address beside it. It holds the address you last `CALL`ed with this button or the address of the machine code loaded last (if neither, 0100h when the machine-code area holds something), and you can change it. After you load another program, the address you `CALL`ed before is not used.
 
 ## Saving a program
 
@@ -201,28 +201,28 @@ A long program goes in without waiting for the typing when pasted into "BASIC so
 
 ## Programs in the URL
 
-Add these to the URL of the site to load a program when it opens.
+Add these to the URL of the site to load a program when it opens. The first one starts with `?`, and the others are joined with `&` (for example `?bin=GAME.BIN&at=7000`).
 
 | Write | Meaning |
 |---|---|
-| `?bas=GAME.BAS` | Loads BASIC in text and RUNs it |
+| `?bas=GAME.BAS` | Loads BASIC in text and RUNs it (read as BASIC even if the name has no extension) |
 | `?bin=GAME.BIN` | Puts a BIN in place and runs it (`G` in the monitor) |
 | `?file=GAME.HEX` | The kind of file is told by its extension and contents (HEX, G850 and so on) |
 | `&at=7000` | Address to put the BIN at (hex) |
 | `&call=7000` | Address to run the machine code at (hex) |
-| `&reserve=1000` | Before loading, widens the machine-code area from 0100h to this size (bytes in hex; it never shrinks). Works without a program too |
+| `&reserve=1000` | Before loading, widens the machine-code area from 0100h to this size (bytes in hex, up to 7700; it never shrinks). Works without a program too |
 | `&run=0` | Loads without running |
 | `?basic=10%20PRINT%201` | BASIC source itself (URL-encoded) |
 | `?z=…&n=GAME.BAS` | A program compressed into the URL (made by "Share") |
-| `&view=screen` | Opens in the screen-only view (`whole`: the whole case, `split`: in two parts, `game`: the game view) |
+| `&view=screen` | Opens in the screen-only view (`whole`: the whole case, `split`: in two parts, `game`: the game view, `auto`: to fit the page) |
 | `&rom=builtin` | Runs without a ROM even if you saved your own |
 | `&lang=en` | Shows the page in English (`ja`: Japanese) |
 
 Example: <https://g850web.github.io/?bas=samples/HELLO.BAS> (loads and runs the sample HELLO.BAS)
 
-The URL of a file is a path relative to the page, or a URL on another site. Another site has to allow loading from other sites. GitHub does: `github.com/…/raw/…` and `github.com/…/blob/…` URLs are turned into `raw.githubusercontent.com` ones before loading.
+The URL of a file is a path relative to the page, or a URL on another site. Another site has to allow loading from other sites. GitHub does: `github.com/…/raw/…` and `github.com/…/blob/…` URLs are turned into `raw.githubusercontent.com` ones before loading. This site, opened over https, cannot load http URLs. Files of up to 256KB load.
 
-With a program in the URL, the RAM is not saved on this device (what was saved before is kept as it was).
+With a program in the URL, the RAM is not saved on this device, and the message after loading says so. What was saved before is kept as it was ("Erase RAM and start afresh" does not erase it either).
 
 ## Sharing
 
@@ -239,7 +239,7 @@ You can share:
 
 "View when opened" chooses the view of the page: whole, split, screen only or game (`view=`). "Game" suits games played on a phone.
 
-For machine code you can give the run address (leave it empty to choose automatically). You can also give the size to widen the machine-code area to (`reserve=`).
+For machine code you can give the run address (leave it empty to choose automatically). You can also give the size to widen the machine-code area to (`reserve=`). Untick "Run it after loading" to have the URL only load the program (`run=0`). "Send with another app" hands the URL to the device's share menu (shown only in browsers that have one).
 
 The program itself is compressed with deflate, written in base64url and put in `z` in the URL. Nothing is stored on a server. If the URL is long, "Make short URL" shortens it (up to 5,000 characters). In a URL over 4,000 characters, `z` goes after `#` (`?n=GAME.BAS#z=…`). Only this button and "Share on X" send the URL to the outside service [is.gd](https://is.gd/).
 
@@ -247,7 +247,7 @@ The longer the URL, the finer the squares of the QR code. For BASIC source over 
 
 ### Share on X
 
-"Share on X" makes a short URL and a picture with the screen of the machine and the QR code to post on X. The screen is as it was when you pressed the share button. It is left out when you share pasted source.
+"Share on X" makes a short URL and a picture with the screen of the machine and the QR code to post on X. The screen is as it was when you pressed the share button. It is left out when you share pasted source, and also when the URL is so long that the QR code would be too fine; the QR code is then drawn larger.
 
 <img src="images/en/share-x.png" alt="The dialog for posting on X" width="560">
 
@@ -256,7 +256,7 @@ The longer the URL, the finer the squares of the QR code. For BASIC source over 
 
 ## Views
 
-At the top right, choose the whole case, two parts, screen only or game. "Auto" picks whole or two parts to fit the page. Add `?view=screen` to the URL to open in that view (`whole`, `split`, `game`).
+At the top right, choose the whole case, two parts, screen only or game. "Auto" picks whole or two parts to fit the page. The URL can choose the view too ([`view=`](#programs-in-the-url)).
 
 | Two parts (phone held upright) | Screen only |
 |---|---|
@@ -279,7 +279,7 @@ A view for playing with the phone held sideways: a D-pad at the bottom left and 
 ⛶ at the top right switches to full screen.
 
 - Android, PC: ⛶ goes full screen, and again comes back. Opened from a home-screen icon, it starts in full screen.
-- iPhone: browsers (Safari, Chrome and others) cannot show a page in full screen, so ⛶ shows how to put an icon on the home screen. Opened from the icon, there is no address bar. The ROM and RAM from the browser do not carry over, so choose the ROM again after opening it from the icon.
+- iPhone: browsers (Safari, Chrome and others) cannot show a page in full screen, so ⛶ shows how to put an icon on the home screen. Opened from the icon, there is no address bar. The ROM and RAM from the browser do not carry over, so choose the ROM again after opening it from the icon. If you have loaded a program, "Reopen with the program" in the steps makes an icon that starts with that program (changes made when opened from that icon are not saved).
 
 <img src="images/en/home-icon.png" alt="The steps shown when ⛶ is pressed on an iPhone" width="260">
 
@@ -334,7 +334,7 @@ When there is a new version, "A new version is ready." appears. "Update" saves t
 
 ## Language
 
-If the browser's language is Japanese, the emulator is in Japanese; otherwise English. Switch with "言語 / Language" at the top of "?". The choice is kept for next time. Add `?lang=ja` to the URL to open in Japanese (`en` for English).
+If the browser's language is Japanese, the emulator is in Japanese; otherwise English. Switch with "言語 / Language" at the top of "?". The choice is kept for next time. The URL can choose the language too ([`lang=`](#programs-in-the-url)).
 
 Only the emulator's own words change. The legends on the machine and the text on its LCD do not (the PC-G850 series was sold in Japan, and the machine's words come from the ROM).
 
@@ -349,7 +349,7 @@ Press the ROM button (the chip) at the top and choose a file with "Choose a ROM"
 - PC-E200 series, PC-G813, G815 and other ROMs are not supported. Choosing one tells you so.
 - The ROM is stored in that device's browser and used from then on. It is never sent anywhere.
 - "Start without a ROM" and "Start with the saved ROM" switch between the two. "Delete the saved ROM" removes it from the browser and goes back to no ROM.
-- Add `?rom=builtin` to the URL to run without a ROM even when one is saved.
+- The URL can also run without a ROM while one stays saved ([`rom=builtin`](#programs-in-the-url)).
 
 ## What works without a ROM
 
@@ -387,9 +387,9 @@ How it was made, what it was based on and what was kept the same as the original
 
 ## Saving, reset and erasing
 
-- **Saving**: the RAM is saved in the browser every 10 seconds and when you leave the page, and you carry on from there next time. It is saved separately for each ROM. With several tabs open, you carry on from the tab used last. With a program in the URL, nothing is saved.
+- **Saving**: the RAM is saved in the browser every 10 seconds and when you leave the page, and you carry on from there next time. It is saved separately for each ROM (and for no ROM). With several tabs open, you carry on from the tab used last. With a program in the URL, nothing is saved.
 - **Reset**: ⟲ at the top, or the RESET hole on the machine. The machine asks `MEMORY CLEAR O.K.? (Y/N)`: press N to keep the RAM, Y to clear it (as on the real machine). Without a ROM it does not ask, and keeps the RAM.
-- **Erase**: "Erase RAM and start afresh" at the bottom of "?". Everything in RAM (BASIC programs and so on) is lost, and the machine asks `MEMORY CLEAR O.K.?` as on its first start (without a ROM it does not ask, and starts with empty RAM).
+- **Erase**: "Erase RAM and start afresh" at the bottom of "?". Everything in RAM (BASIC programs and so on) is lost, and the machine asks `MEMORY CLEAR O.K.?` as on its first start (without a ROM it does not ask, and starts with empty RAM). When the page was opened with a program in the URL, the saved RAM is not erased.
 
 ## Not in this version
 
@@ -407,6 +407,7 @@ The Windows/Linux [PC-G850 emulator](https://github.com/litchi-gh/pc-g850_emulat
 | `docs/sw.js` | The Service Worker that keeps the files for offline use (its list is written by `tools/offline.mjs`) |
 | `docs/js/` | Screen, keys, controllers, sound, recording, saving and so on (what each file does: [SOURCE.md](SOURCE.md), in Japanese) |
 | `docs/js/builtin/` | The machine used without a ROM (BASIC and the ROM entry points, done in JavaScript) |
+| `docs/samples/` | Sample programs (`HELLO.BAS`, used in the URL example) |
 | `native/` | Source of the core (Z80 and the PC-G850 machine; the same as `src/native` of the Windows/Linux version, except the calls for the no-ROM machine, which only the web version has) |
 | `tests/` | Tests |
 | `tools/` | Core build, offline list, README pictures |
@@ -462,6 +463,6 @@ uv run --no-project --with playwright --with pillow --with segno python tools/sc
 
 ## License
 
-GPL-2.0-or-later ([LICENSE](LICENSE)). The core includes code from superzazu/z80 (MIT) and g800 (BSD-2-Clause). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+GPL-2.0-or-later ([LICENSE](LICENSE)). The core includes code from superzazu/z80 (MIT) and g800 (BSD-2-Clause). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (in Japanese).
 
 SHARP and PC-G850 are trademarks of their owners. This project is not affiliated with Sharp Corporation.

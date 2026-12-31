@@ -200,7 +200,7 @@ export class KeyInput {
    * @param {(core: import("./core.js").Core) => unknown} test 調べる関数。
    * @param {number} seconds 待つ長さの上限（本体の秒）。
    * @returns {Promise<boolean>} true になったら true。seconds 秒たっても false のとき、本体が替わったとき、本体が
-   *   ないときは false。待ち行列が clear() で捨てられたら、決まらないまま終わる。
+   *   ないときは false。待ち行列が clear() で捨てられたとき（リセットなど）も false。
    */
   when(test, seconds) {
     const core = this.getCore();
@@ -208,6 +208,7 @@ export class KeyInput {
     return new Promise(resolve => {
       let left = Math.ceil((seconds * CpuHz) / PollCycles);
       this.queue.push({
+        cancel: () => resolve(false),
         check: () => {
           const ok = this.getCore() === core && !!test(core);
           if (ok || this.getCore() !== core || --left < 0) return resolve(ok), 0;
@@ -263,6 +264,7 @@ export class KeyInput {
     this.holding.clear();
     this.getCore()?.release();
     this.held.clear();
+    for (const op of this.queue) op.cancel?.(); // 待っている読み込みなどを終わらせる（終わらないと次を受けない）
     this.queue = [];
     this.wait = 0;
     this.overrun = 0;

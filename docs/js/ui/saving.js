@@ -165,11 +165,11 @@ async function takeOver() {
 }
 
 /**
- * 保存してある本体の状態を消す（本体を初期化したとき）。
+ * 保存してある本体の状態を消す（本体を初期化したとき）。URL のプログラムで開いたときは、保存したものに触らない。
  * @returns {Promise<void>}
  */
 export async function forgetState() {
-  if (!app.core) return;
+  if (!app.core || app.programSession) return;
   await store.setAll([[stateKey(), undefined]]);
   savedCycles = stateMark = null;
   stateReady = true;

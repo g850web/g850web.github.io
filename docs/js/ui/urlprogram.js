@@ -34,7 +34,7 @@ export async function programFromUrl() {
   if (basic) return { name: "URL.BAS", bytes: new TextEncoder().encode(basic), options };
   const url = params.get("bas") ?? params.get("bin") ?? params.get("file");
   if (!url) return options.reserve !== null ? { reserveOnly: true, options } : null;
-  return { ...(await fetchProgram(url, params.has("bin"))), options };
+  return { ...(await fetchProgram(url, params.has("bas") ? "BAS" : params.has("bin") ? "BIN" : null)), options };
 }
 
 /**
@@ -81,12 +81,14 @@ async function readCopy(at) {
 /**
  * URL のファイルを読む。つながらないときは、前に読んだときの控えがあればそれを使う。返す url は、このサイトの中なら相対パス。
  * @param {string} url ファイルの URL（このページからの相対でもよい。http・https だけ）。
- * @param {boolean} [bin=false] true なら、名前が .bin で終わらないとき .BIN を付ける（?bin= のとき）。
+ * @param {"BAS" | "BIN" | null} [extension=null] ?bas= なら "BAS"、?bin= なら "BIN"。名前がその種類の拡張子で
+ *   終わらないとき、付ける（拡張子のない URL でも、中身でなく指定した種類で読む）。
  * @returns {Promise<{name: string, bytes: Uint8Array, url: string}>} name：URL の最後の部分から作った名前、
  *   bytes：中身、url：共有に使う URL。
- * @throws {Error} URL として読めない、http・https でない、つながらない、サーバーがエラーを返した、256KB を超えるとき。
+ * @throws {Error} URL として読めない、http・https でない、https のページで http の URL、つながらない、サーバーが
+ *   エラーを返した、256KB を超えるとき。
  */
-export async function fetchProgram(url, bin = false) {
+export async function fetchProgram(url, extension = null) {
   let at;
   try {
     at = new URL(url, location.href);
@@ -101,7 +103,16 @@ export async function fetchProgram(url, bin = false) {
       ),
     );
   at = githubRaw(at);
-  notify(tr(`${at.href} を読み込んでいます…`, `Loading ${at.href}…`), false, true);
+  // 知らせる文には、サイトとファイルの名前だけを出す（リンクを作った人の書いた長いパスを、このサイトの文のように出さない）。
+  const shown = at.host + "/…/" + brief(at.pathname.split("/").pop());
+  if (at.protocol === "http:" && location.protocol === "https:")
+    throw new Error(
+      tr(
+        `${shown} は http なので、このページからは読めません（https の URL にしてください）。`,
+        `${shown} uses http, which this page cannot load (use an https URL).`,
+      ),
+    );
+  notify(tr(`${shown} を読み込んでいます…`, `Loading ${shown}…`), false, true);
   keepMessage(); // 読み終わるまで出しておく
   let response = null, // つながらず、控えを使ったときは null のまま
     bytes;
@@ -116,21 +127,22 @@ export async function fetchProgram(url, bin = false) {
     if (!bytes)
       throw new Error(
         tr(
-          `${at.href} を読み込めません（ネットワークか、相手のサーバーが別のサイトからの読み込みを許していません）。`,
-          `Could not load ${at.href} (a network problem, or that server does not allow loading from other sites).`,
+          `${shown} を読み込めません（ネットワークか、相手のサーバーが別のサイトからの読み込みを許していません）。`,
+          `Could not load ${shown} (a network problem, or that server does not allow loading from other sites).`,
         ),
       );
   }
   if (response && !response.ok)
     throw new Error(
-      tr(`${at.href} を読み込めません（${response.status}）。`, `Could not load ${at.href} (${response.status}).`),
+      tr(`${shown} を読み込めません（${response.status}）。`, `Could not load ${shown} (${response.status}).`),
     );
   let last = at.pathname.split("/").pop();
   try {
     last = decodeURIComponent(last);
   } catch {} // % が 16 進の数に続かない名前は、そのまま使う
   let name = fileName(last, "PROGRAM");
-  if (bin && !/\.bin$/i.test(name)) name += ".BIN";
+  const ends = { BAS: /\.(bas|txt)$/i, BIN: /\.bin$/i }[extension];
+  if (ends && !ends.test(name)) name += "." + extension;
   const site = new URL(".", location.href).href;
   const onThisSite = at.href.startsWith(site) && !at.search;
   if (response) {

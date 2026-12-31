@@ -135,7 +135,8 @@ onClick("progLink", () => {
 onClick("progCancel", () => $("dlgProgram").close());
 
 // ---- ファイルを落とす --------------------------------------------------------------------------
-// ファイルを落としても読み込める（そのまま実行する）。ダイアログのファイルの欄に落としたときは、その欄に入る。
+// ファイルを落としても読み込める（そのまま実行する。RAM に BASIC があれば先に聞く）。ダイアログのファイルの欄に
+// 落としたときは、その欄に入る。
 
 /**
  * ファイルの欄に落とそうとしているか。
@@ -153,5 +154,18 @@ document.addEventListener("drop", e => {
   e.preventDefault();
   if (document.querySelector("dialog[open]")) return;
   const file = e.dataTransfer?.files?.[0];
-  if (file) startFile(file, { run: true, at: null, call: null });
+  if (!file) return;
+  // うっかり落としたファイルで、RAM の BASIC を黙って替えない。
+  if (
+    app.core &&
+    programBytes(app.core) &&
+    !confirm(
+      tr(
+        `${file.name} を読み込みます。RAM の BASIC のプログラムが替わることがあります。よろしいですか？`,
+        `Load ${file.name}? It may replace the BASIC program in RAM.`,
+      ),
+    )
+  )
+    return;
+  startFile(file, { run: true, at: null, call: null });
 });

@@ -75,6 +75,7 @@ area.set([1, 2, 3]);
 const pkg = parsePackage(makePackage(area, made.basic));
 check([pkg.areaSize, [...pkg.area.slice(0, 4)], pkg.lines, [...pkg.basic]], [0x30, [1, 2, 3, 0], 3, [...made.basic]], ".g850 を作って読む");
 check(makePackage(area, new Uint8Array(0)).length, 12 + 3, ".g850 は区画の終わりの 00h を省く");
+check([planLoad("Z.G850", makePackage(new Uint8Array(0x10), new Uint8Array(0))).call, planLoad("A.G850", makePackage(area, new Uint8Array(0))).call], [null, 0x100], ".g850 の呼ぶ番地（区画が 00h だけなら呼ばない）");
 check([...(await unpackProgram(await packProgram(code)))], [...code], "z= に詰めて戻す");
 const shared = new URL(await shareUrl("https://g850web.github.io/x?y#z", { name: "7000.BIN", bytes: code, url: "a/7000.bin", options: { run: false, at: 0x7000, call: 0x7002 } }, { view: "game", reserve: 0x100 }));
 check([...shared.searchParams], [["bin", "a/7000.bin"], ["at", "7000"], ["call", "7002"], ["run", "0"], ["reserve", "100"], ["view", "game"]], "共有の URL の問い合わせ");
@@ -106,6 +107,11 @@ for (const kind of rom ? ["builtin", "rom"] : ["builtin"]) {
   sec(2); // ROM なら「MEMORY CLEAR O.K.?」を聞いているところ（それも読み込みで抜ける）
   const peek = at => core.dump(at, 1)[0];
 
+  // 待っているものは、待ち行列を捨てる（リセットなど）と false で終わる（終わらないと次の読み込みを受けない）。
+  const waiting = input.when(() => false, 3);
+  input.clear();
+  check(await waiting, false, `${kind}: clear() で待ちが終わる`);
+
   // BASIC：区画を広げてから読み込み、RUN で 0100h に書く。
   const basic = "10 POKE &H100,42\n20 POKE &H101,PEEK &H100+1\n";
   check(await drive(reserveArea(input, 0x10)), null, `${kind}: 区画を広げる`);
@@ -126,11 +132,15 @@ for (const kind of rom ? ["builtin", "rom"] : ["builtin"]) {
   check(await drive(typeCommand(input, "CALL &H0100")), null, `${kind}: CALL を打つ`);
   check(peek(0x10a), 99, `${kind}: CALL で動いた`);
 
-  // .g850（RAM の BASIC と区画）を作って読み直す。
-  const saved = makePackage(core.dump(0x100, 0x10), programBytes(core));
+  // .g850（RAM の BASIC と、いまより大きい区画）を作って読み直す。区画を先に広げてから BASIC を書く。
+  const area = new Uint8Array(0x80);
+  area.set(core.dump(0x100, 0x10));
+  area[0x7f] = 0x5a;
+  const saved = makePackage(area, programBytes(core));
   check(await drive(planLoad("T.BAS", bytes("10 END\n")).load(input)), null, `${kind}: 別のプログラムに替える`);
   check(await drive(planLoad("S.G850", saved, { run: false }).load(input)), null, `${kind}: .g850 を読み込む（実行しない）`);
   check([...programBytes(core)], [...sourceImage(basic).basic], `${kind}: .g850 の BASIC が戻る`);
+  check(areaSize(core) >= 0x80 && peek(0x17f), 0x5a, `${kind}: .g850 で区画を広げて書く`);
 }
 
 console.log(failures ? `${failures} failed` : "loader ok");

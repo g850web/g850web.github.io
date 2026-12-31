@@ -79,7 +79,10 @@ export async function startProgram(name, bytes, options, url = null) {
   }
   app.lastProgram = { name, bytes, url, options, kind: plan.kind, call: plan.call, range: plan.range ?? null };
   app.lastCall = null; // 前のプログラムで CALL した番地を、「もう一度実行」に残さない
-  notify(tr(`${name} を読み込みました（${plan.summary}）。`, `Loaded ${name} (${plan.summary}).`));
+  const unsaved = app.programSession
+    ? tr("この画面での変更は、端末に保存しません。", " Changes here are not saved on this device.")
+    : "";
+  notify(tr(`${name} を読み込みました（${plan.summary}）。`, `Loaded ${name} (${plan.summary}).`) + unsaved);
   return true;
 }
 

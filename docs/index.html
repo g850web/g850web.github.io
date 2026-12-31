@@ -24,8 +24,8 @@
     <meta name="theme-color" content="#2b2e33" />
     <meta
       name="description"
-      content="SHARP PC-G850 シリーズのポケットコンピュータを、手持ちの ROM でブラウザで動かすエミュレータ。"
-      data-en-content="An emulator of the SHARP PC-G850 series pocket computers that runs in the browser on your own ROM."
+      content="SHARP PC-G850 シリーズのポケットコンピュータを、ブラウザで動かすエミュレータ。ROM なしで BASIC と機械語が動き、手持ちの ROM も使える。"
+      data-en-content="An emulator of the SHARP PC-G850 series pocket computers that runs in the browser. BASIC and machine code run without a ROM, and your own ROM can be used too."
     />
     <title data-en="PC-G850 Web Emulator PokeComG850Web">PC-G850 Web エミュレータ PokeComG850Web</title>
     <script>
@@ -677,11 +677,11 @@
         <h3><span lang="ja">キー</span><span lang="en">Keys</span></h3>
         <p lang="ja">
           画面のキーか、PC のキーボードで打ちます。画面の SHIFT
-          は、次のキーまで押したままになります。初めて起動すると「MEMORY CLEAR O.K.?」と聞かれるので、Y を押します。
+          は、次のキーまで押したままになります。手持ちの ROM で初めて起動すると「MEMORY CLEAR O.K.?」と聞かれるので、Y を押します。
         </p>
         <p lang="en">
           Use the keys on the screen or the PC keyboard. SHIFT on the screen stays down until the next key. The first
-          time, the machine asks "MEMORY CLEAR O.K.?": press Y.
+          time with your own ROM, the machine asks "MEMORY CLEAR O.K.?": press Y.
         </p>
         <table>
           <tr>
@@ -744,12 +744,26 @@
         <p class="small" lang="en">
           ⛶ switches to full screen. On the iPhone it shows how to put an icon on the Home Screen.
         </p>
+        <h3><span lang="ja">プログラム</span><span lang="en">Programs</span></h3>
+        <p class="small" lang="ja">
+          📂 LOAD でファイル・URL・BASIC のソースを読み込み、💾 SAVE でファイルにします。共有のボタンで、プログラムを入れた
+          URL と QR コードを作ります。
+        </p>
+        <p class="small" lang="en">
+          📂 LOAD loads a file, a URL or BASIC source, and 💾 SAVE makes a file. The share button makes a URL and QR code
+          with the program in it.
+        </p>
         <h3><span lang="ja">録画</span><span lang="en">Recording</span></h3>
         <p class="small" lang="ja">赤い丸で始め、もう一度押すと止まります（1280×720、10 分まで）。</p>
         <p class="small" lang="en">Press the red circle to start, and again to stop (1280×720, up to 10 minutes).</p>
         <h3><span lang="ja">保存</span><span lang="en">Saving</span></h3>
-        <p class="small" lang="ja">RAM の中身は、ROM ごとに、このブラウザに自動で保存します。</p>
-        <p class="small" lang="en">The RAM is saved in this browser automatically, for each ROM.</p>
+        <p class="small" lang="ja">
+          RAM の中身は、ROM ごとに、このブラウザに自動で保存します（URL でプログラムを指定して開いたときは保存しません）。
+        </p>
+        <p class="small" lang="en">
+          The RAM is saved in this browser automatically, for each ROM (not when the page was opened with a program in
+          the URL).
+        </p>
         <p lang="ja">
           詳しい説明は
           <a href="https://github.com/g850web/g850web.github.io" target="_blank" rel="noopener">GitHub</a> にあります。

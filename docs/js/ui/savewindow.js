@@ -35,7 +35,8 @@ onClick("btnSave", () => {
       ? tr("いまの機械語の区画です。", "The machine-code area now.")
       : "";
   $("saveName").value = fileName(app.lastProgram?.name.replace(/\.[^.]*$/, ""), "PROGRAM").toUpperCase();
-  const what = saveBasic && !last ? "basic" : range ? "memory" : "package";
+  // 区画も BASIC もなければ、範囲を入れて保存するメモリにする（空の .G850 は読み込めない）。
+  const what = saveBasic && !last ? "basic" : "memory";
   for (const radio of document.querySelectorAll("input[name=saveWhat]")) {
     radio.disabled = (radio.value === "basic" && !saveBasic) || (radio.value === "package" && !saveBasic && !size);
     radio.checked = radio.value === what;

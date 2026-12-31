@@ -7,7 +7,7 @@
 ## 動きの流れ
 
 1. `index.html` が `js/app.js` を読みます。
-2. `app.js` の `boot()` が、コア（`g850core.wasm`）と、保存した ROM を読み、本体を作り、前回の続きに戻します。ROM がなければ（「ROM なしで始める」を選んだときも）、ROM を使わない内蔵の本体（`js/builtin/`）で動かします。
+2. `app.js` の `boot()` が、コア（`g850core.wasm`）と、保存した ROM を読み、本体を作り、前回の続きに戻します。ROM がなければ（「ROM なしで始める」を選んだときも）、ROM を使わない内蔵の本体（`js/builtin/`）で動かします。URL にプログラムがあれば（`ui/urlprogram.js`）、続きの上に読み込みます（`ui/programs.js`。そのときは RAM の中身を保存しません）。
 3. `ui/mainloop.js` の `frame()` が、画面の更新のたびに次のことをします。
 
 ```mermaid
@@ -22,11 +22,11 @@ flowchart LR
 
 画面のキー、PC のキーボード、貼り付け、コントローラーは、どれも `keyboard.js` の `KeyInput` を通って本体に届きます。`KeyInput` は、キーを押す・離すを、ROM が読み取れる長さ（Windows・Linux 版と同じサイクル数）だけ保ちます。
 
-いまの状態（本体、ROM、起動したか、一時停止しているか）は、`ui/machine.js` の `app` にまとめてあります。
+いまの状態（本体、ROM、起動したか、一時停止しているか、読み込みの途中か、最後に読み込んだプログラム、URL のプログラムで開いたか など）は、`ui/machine.js` の `app` にまとめてあります。
 
 ## コア（`native/` と `core.js`）
 
-`native/` は、Windows・Linux 版の PC-G850 エミュレータの `src/native` と同じファイルです。ただし、内蔵の本体のための呼び出し口（`web_api.cpp` と、`g850.h` の `io_in()`・`vram()`・`key_state()` など）は Web 版だけにあります。Z80（`z80.c`）と、PC-G850 の本体（`g850.cpp`。ポート、液晶、キー、割り込み、タイマー、ブザー）と、C の呼び出し口（`api.cpp`）があります。`tools/build.sh` が Emscripten で `docs/g850core.js` と `docs/g850core.wasm` にします。
+`native/` は、Windows・Linux 版の PC-G850 エミュレータの `src/native` と同じファイルです。ただし、内蔵の本体のための呼び出し口（`web_api.cpp` と、`g850.h` の `io_in()`・`vram()`・`key_state()` など）は Web 版だけにあります。Z80（`z80.c`）と、PC-G850 の本体（`g850.cpp`。ポート、液晶、キー、割り込み、タイマー、ブザー）と、C の呼び出し口（`api.cpp`）があります。`sio.h` は 11 ピンの SIO の相手で、Windows・Linux 版と同じに持っていますが、Web 版ではつないでいません。`tools/build.sh` が Emscripten で `docs/g850core.js` と `docs/g850core.wasm` にします。
 
 `core.js` の `Core` が、この呼び出し口を JavaScript から使う形にします。本体は 8MHz で数え、液晶は 144×48 ドット、RAM は 32KB（0000h〜7FFFh）です。状態の保存（`snapshot()`・`restore()`）は RAM と本体の中身をまとめたもので、`ui/saving.js` がブラウザに残します。
 
@@ -65,7 +65,7 @@ flowchart LR
 | `volume.js` | 音のボタンと音量の調整 |
 | `toolbar.js` | 一時停止、残像、リセット、初期化 |
 | `saving.js` | 本体の状態の保存（ROM ごと）、タブの間の引き継ぎ |
-| `urlprogram.js` | URL の指定（`bas=`・`z=`・`view=`・`lang=` など）を読む、URL のファイルを読む（控えを残す） |
+| `urlprogram.js` | URL のプログラムの指定（`bas=`・`z=`・`reserve=` など）を読む、URL のファイルを読む（控えを残す）、ほかのファイルが使う `params`（`view=` は `view.js`、`rom=` は `romwindow.js`、`lang=` は `index.html` の初めのスクリプトが読む） |
 | `romwindow.js` | ROM と外観を選ぶ画面 |
 | `programs.js` | プログラムの読み込みと、もう一度の実行を始める |
 | `loadwindow.js` | プログラムを読み込む画面、ページに落としたファイル |
