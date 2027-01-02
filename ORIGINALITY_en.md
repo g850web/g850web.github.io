@@ -24,6 +24,7 @@ When it runs without a ROM, PokeComG850Web uses neither the program nor the font
   - akiyan.com, "PC-G850 technical data" <https://www.akiyan.com/pc-g850_technical_data>
   - Gadget Factory, "Work area" <http://park19.wakwak.com/~gadget_factory/factory/pokecom/workarea.html>
   - ver0, "PC-G800 series IOCS" <https://ver0.sakura.ne.jp/doc/pcg800iocs.html>
+  - 坂田義幸, *Z80ポケコン入門：PC-E200・G801 Z80マシン語入門からメカトロ工作まで* (an introduction to Z80 pocket computers, Kohgakusha, 1988): the I/O map and the entries of the main IOCS routines (one character BE62h, a string BFF1h, the same character n times BFEEh, and others)
 - Details the documents do not cover (where things appear on the screen, the cursor's shape and blinking, the `PAINT` patterns, part of the operator precedence, which cases give an error, and so on) were matched by running the original ROM and watching from outside.
 - The font is based on the built-in font of PokeComE500Web (the same author's web emulator of the PC-E500; drawn without using the original font), with the missing characters drawn to match the PC-G850 character table.
 

@@ -24,6 +24,7 @@ ROM なしで動かすとき、PokeComG850Web は純正 ROM のプログラム�
   - akiyan.com「PC-G850 テクニカルデータ」 <https://www.akiyan.com/pc-g850_technical_data>
   - ガジェットファクトリー「ワークエリア」 <http://park19.wakwak.com/~gadget_factory/factory/pokecom/workarea.html>
   - ver0「PC-G800 系 IOCS」 <https://ver0.sakura.ne.jp/doc/pcg800iocs.html>
+  - 坂田義幸『Z80ポケコン入門：PC-E200・G801 Z80マシン語入門からメカトロ工作まで』（工学社、1988 年）。I/O マップと、おもな IOCS ルーチンの入口（1 文字表示 BE62h、文字列表示 BFF1h、同じ文字を n 個表示 BFEEh など）
 - 資料に載っていない細かい動き（表示の位置、カーソルの形と点滅、`PAINT` の模様の形、演算の優先順位の一部、エラーになる場面など）は、純正 ROM を動かして、外から見て合わせました。
 - 字形は、PokeComE500Web（同じ作者の PC-E500 の Web エミュレータ）の内蔵の本体の字形（純正のフォントを使わずに描いたもの）を元にし、PC-G850 の文字の表に合わせて足りない字を描き足しました。
 
