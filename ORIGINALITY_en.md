@@ -41,3 +41,4 @@ So that existing programs run, the following are the same as the original.
 | The machine-code area (from 0100h; its end + 1 at 7FFEh) and what `USER` does to RAM | Machine-code programs expect to be placed in that area |
 | Number of digits and rounding, time taken by BASIC statements | Results and game speed stay the same |
 | How things appear on the screen (right-aligned results, the `LIST` format, the edit form) | It looks and works the same |
+| Where the character shapes sit (the two bytes at FFD4h of page 4 give the table's address; from character 10h on, 5 columns per character). Checked on the original ROM: machine code read the table and compared it with the characters the ROM entry BE62h puts on the screen. The shapes in the table are this machine's own | Some games draw text with the shapes they read from the ROM |

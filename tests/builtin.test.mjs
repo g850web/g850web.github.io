@@ -5,6 +5,7 @@ import { CpuHz } from "../docs/js/core.js";
 import { KeyInput, Codes } from "../docs/js/keyboard.js";
 import { BuiltinCore } from "../docs/js/builtin/machine.js";
 import { R } from "../docs/js/builtin/cpu.js";
+import { Font } from "../docs/js/builtin/font.js";
 import { parseHex } from "../docs/js/builtin/monitor.js";
 import { parsePackage, runCommand } from "../docs/js/package.js";
 
@@ -128,6 +129,13 @@ tap("CLS");
 type("CALL &H6000\n");
 check("BFF1h の表示", rows()[3], "HELLO");
 check("BFF1h の戻り値（HL、DE、BC）", [...core.dump(0x6030, 6)], [0x24, 0x60, 4, 3, 0, 0]);
+// 字の形を ROM から読む（純正で試した置き方）：頁 4 にし、FFD4h の番地＋(41h−10h)×5 から A の 5 列を 6040h へ写す。
+// LD A,4  OUT (69h),A  LD HL,(FFD4h)  LD DE,00F5h  ADD HL,DE  LD DE,6040h  LD BC,5  LDIR  LD A,(7900h)  OUT (69h),A  RET
+tap("CLS");
+type("POKE &H6000,&H3E,4,&HD3,&H69,&H2A,&HD4,&HFF,&H11,&HF5,0,&H19,&H11,&H40,&H60,1,5,0,&HED,&HB0,&H3A,0,&H79,&HD3,&H69,&HC9\n");
+tap("CLS");
+type("CALL &H6000\n");
+check("頁 4 の FFD4h から字の形が読める", [...core.dump(0x6040, 5)], [...Font.subarray(0x41 * 6, 0x41 * 6 + 5)]);
 
 // ---- 状態の保存 ------------------------------------------------------------------------------
 tap("CLS");

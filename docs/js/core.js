@@ -11,6 +11,11 @@ export const Width = 144,
 const Kinds = { G850: 0, E200: 1, G813: 1, G815: 2 };
 /** .g850 に書く系統の番号（Windows 版の PocketLayout.Family と同じ）。 */
 export const PackageFamilies = ["G850", "E200", "G813", "G815"];
+/**
+ * 系統の外観の系統（layout.js の setFamily の名前）。G813 は E200 の外観で出す。
+ * @param {"G850" | "E200" | "G813" | "G815"} family romFamily() の系統。
+ */
+export const lookOf = family => (family === "G813" ? "E200" : family);
 
 /**
  * ROM の系統（Windows 版の Core.FamilyOfRom）。16KB の頁を並べたもの（先頭に 64 バイトの RAM 初期値が付いていても
@@ -127,7 +132,7 @@ export class Core {
     /** 系統（G813 は外観では E200 の仲間：{@link Core#look}）。 */
     this.family = family;
     /** 外観の系統（layout.js の setFamily に渡す名前）。 */
-    this.look = family === "G813" ? "E200" : family;
+    this.look = lookOf(family);
     /** CPU のクロック（Hz）と液晶の行の数（native/g850.cpp の init と同じ）。 */
     this.clockHz = family === "G850" ? CpuHz : 4000000;
     this.height = family === "G850" ? Height : 32;

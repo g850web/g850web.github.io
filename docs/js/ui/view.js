@@ -36,14 +36,14 @@ export function layout() {
 function layoutGame(width, height) {
   const lcd = Math.min(width * screenOnlyRatio(), height - Math.min(height * PadShare, PadHeight)),
     pad = height - lcd;
-  screen.resize(Math.max(200, width), Math.max(50, lcd), "screen");
+  screen.resize(Math.max(200, width), Math.max(50, lcd), "game");
   $("touchPad").style.height = `${pad}px`;
   $("touchPad").style.setProperty("--size", `${Math.min(pad - 10, width * 0.44, PadSize)}px`);
 }
 
 /**
  * 表示を切り替える。keep なら次に開いたときも同じ表示にする。
- * @param {string} mode "auto"・"whole"・"split"・"screen"（Screen.resize の mode）か "game"。
+ * @param {string} mode "auto"・"whole"・"split"・"screen"・"game"（Screen.resize の mode）。
  * @param {boolean} [keep=true] この端末に保存するか。
  */
 function setView(mode, keep = true) {

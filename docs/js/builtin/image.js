@@ -4,6 +4,7 @@
 // 働きは JavaScript がまねるので、ここにあるのは、CPU が実際に動かす短い命令の並びだけ。プログラムが ROM の
 // 入口を呼ぶと、CPU はそこで止まり（ブレークポイント）、machine.js が働きをまねてから、戻りの命令（Stub.Return）へ
 // 進める。空きは疑似乱数で埋める（ROM の中身を乱数の種にするプログラムがある）。
+import { Font } from "./font.js";
 
 /** 頁の大きさと数（PC-G850V と同じ 22 頁にする。ROM の形の見分け core.js の romFamily でも PC-G850 系になる）。 */
 export const PageSize = 0x4000,
@@ -24,6 +25,15 @@ export const WaitEnd = Stub.Wait + 8;
  */
 export const InterruptAt = 0xbc37;
 const InterruptCode = [0xf5, 0xdb, 0x16, 0xd3, 0x16, 0xf1, 0xfb, 0xc9];
+
+/**
+ * 頁 4 の文字の形の並び。純正の ROM を外から試して見た置き方：頁 4 の FFD4h の 2 バイトが並びの番地で、そこから
+ * 文字 10h〜F8h の形が 1 文字 5 列（左の列から）ずつ並ぶ（BE62h で出した 20h〜F8h の形と同じ。番地は PC-G850V と
+ * 同じ E0D7h）。字の形を ROM から読むプログラムのため。中身はこの本体の字形（font.js）。
+ */
+export const FontPage = 4,
+  FontPointer = 0xffd4,
+  FontAt = 0xe0d7;
 
 /** CPU が来たら止めて、JavaScript が受け持つところ。 */
 export const Trap = {
@@ -50,6 +60,9 @@ export function buildImage() {
   put(Stub.Wait, [0, 0, 0, 0, 0, 0, 0x18, 0xf8]); // NOP 6 つと、先頭への JR
   put(Stub.Return, [0xc9]);
   put(InterruptAt, InterruptCode);
+  const page4 = (at, data) => rom.set(data, FontPage * PageSize + at - 0xc000);
+  page4(FontPointer, [FontAt & 0xff, FontAt >> 8]);
+  for (let c = 0x10; c < 0xf9; c++) page4(FontAt + (c - 0x10) * 5, Font.subarray(c * 6, c * 6 + 5));
   return rom;
 }
 

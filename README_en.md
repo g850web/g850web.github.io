@@ -112,6 +112,8 @@ Press the keys on the screen or type on the PC keyboard. Letters, digits and sym
 | Enter, arrows | ENTER, arrows |
 | Ctrl+V | Send text as key presses ([Typing in programs](#typing-in-programs)) |
 
+With a PC-E220 ROM the machine's keys are labelled unlike the G850's, so F2 is BASIC, F1 is CAL, and F5, F6 and F8 are CONST, DEL and ANS.
+
 A short press on SHIFT on the screen keeps it down until the next key. After a long press, or when another key is pressed while it is held, it comes up when you let go. The PC's Shift on its own holds the machine's SHIFT while it is down (for games that use SHIFT as a button).
 
 ### Key bindings
@@ -353,7 +355,7 @@ Press the ROM button (the chip) at the top and choose a file with "Choose a ROM"
 - ROMs of the PC-G850 series (PC-G850, G850S, G850V, G850VS), the PC-E200 series (PC-E200, E220, G801, G802, G811 ...), the PC-G813 and the PC-G815 work. Use a ROM dumped from your own machine (dumping tool: [RomDump in pc-g850_tools](https://github.com/litchi-gh/pc-g850_tools/tree/main/RomDump)).
 - The file is the 16KB pages in order (for example 18 pages for the PC-G850, 22 for the PC-G850V and G850VS, 16 for the PC-G813 and G815). The 64-byte RAM image of g800 in front is also accepted. It is the same as for the Windows/Linux [PC-G850 emulator](https://github.com/litchi-gh/pc-g850_emulator_pockecom/blob/main/docs/manual/02_ROM.md).
 - The model is told from the ROM's contents, and the picture of the machine changes with it ([Case](#case)). On the PC-E200 series, G813 and G815 the CPU runs at 4MHz and the LCD has 144×32 dots.
-- The machine's BASIC key is F1 on the PC keyboard. On the PC-E220 the BASIC key sits elsewhere, so press F2. `=` and `^` typed on the PC keyboard go to the right key of each model (`=` is SHIFT+L on the PC-E200 and E220).
+- On the PC-E220, some F keys of the PC go to other keys of the machine ([Keys](#keys)). `=` and `^` typed on the PC keyboard go to the right key of each model (`=` is SHIFT+L on the PC-E200 and E220).
 - BASIC words of each model (such as `CSAVE` on the PC-E200 series) are read from that ROM's own table when BASIC files are loaded and saved.
 - The ROM is stored in that device's browser and used from then on. It is never sent anywhere.
 - "Start without a ROM" and "Start with the saved ROM" switch between the two. "Delete the saved ROM" removes it from the browser and goes back to no ROM.

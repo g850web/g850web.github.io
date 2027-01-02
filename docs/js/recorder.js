@@ -82,7 +82,7 @@ export class Recorder {
   /** 録画専用の画面を、見えている画面の形（画面だけか、ケース全体か）とキーの印字に合わせる。 */
   fit() {
     const { source, screen } = this;
-    const mode = source.screenOnly ? "screen" : "whole";
+    const mode = source.screenOnly ? source.mode : "whole";
     screen.setModel(source.model);
     if (screen.mode !== mode) screen.resize(VideoWidth, VideoHeight, mode, 1);
   }

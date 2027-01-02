@@ -75,6 +75,15 @@ area.set([1, 2, 3]);
 const pkg = parsePackage(makePackage(area, made.basic));
 check([pkg.areaSize, [...pkg.area.slice(0, 4)], pkg.lines, [...pkg.basic]], [0x30, [1, 2, 3, 0], 3, [...made.basic]], ".g850 を作って読む");
 check(makePackage(area, new Uint8Array(0)).length, 12 + 3, ".g850 は区画の終わりの 00h を省く");
+const e200File = makePackage(area, new Uint8Array(0), 1);
+check(planLoad("E.G850", e200File, { core: { family: "E200" } }).call, 0x100, ".g850 は同じ系統の本体なら読める");
+caught = false;
+try {
+  planLoad("E.G850", e200File);
+} catch {
+  caught = true;
+}
+check(caught, true, ".g850 は系統の違う本体（PC-G850 系）では断る");
 check([planLoad("Z.G850", makePackage(new Uint8Array(0x10), new Uint8Array(0))).call, planLoad("A.G850", makePackage(area, new Uint8Array(0))).call], [null, 0x100], ".g850 の呼ぶ番地（区画が 00h だけなら呼ばない）");
 check([...(await unpackProgram(await packProgram(code)))], [...code], "z= に詰めて戻す");
 const shared = new URL(await shareUrl("https://g850web.github.io/x?y#z", { name: "7000.BIN", bytes: code, url: "a/7000.bin", options: { run: false, at: 0x7000, call: 0x7002 } }, { view: "game", reserve: 0x100 }));

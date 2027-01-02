@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // 使う ROM と外観を選ぶ画面（dlgRom）と、選んだ ROM の読み込み。
-import { romFamily, suggestedAppearance } from "../core.js";
+import { lookOf, romFamily, suggestedAppearance } from "../core.js";
 import { tr } from "../lang.js";
 import { Appearances, family } from "../layout.js";
 import * as store from "../store.js";
@@ -80,8 +80,8 @@ $("romFile").addEventListener("change", async () => {
   const file = $("romFile").files[0];
   if (!file) return;
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const look = romFamily(bytes);
-  if (!look) {
+  const family = romFamily(bytes);
+  if (!family) {
     $("romMsg").textContent = tr(
       "PC-G850 系・PC-E200 系（PC-E200・E220・G801・G802・G811 など）・PC-G813・PC-G815 の ROM ファイルを選んでください（16KB の頁を並べたもの。先頭に 64 バイトの RAM 初期値が付いていてもよい）。",
       "Choose a ROM file of the PC-G850 series, PC-E200 series (PC-E200, E220, G801, G802, G811 ...), PC-G813 or PC-G815: 16KB pages in order, optionally with the 64-byte RAM image in front.",
@@ -98,7 +98,7 @@ $("romFile").addEventListener("change", async () => {
   }
   await store.set("romChoice", "own");
   // PC-E200 系・G815 の外観は ROM ごとに合うものが違う（E220、G802 など）ので、新しい ROM では選び直しにする。
-  if (look !== "G850") await store.remove(appearanceKey(look === "G813" ? "E200" : look));
+  if (family !== "G850") await store.remove(appearanceKey(lookOf(family)));
   restartWithRom();
 });
 

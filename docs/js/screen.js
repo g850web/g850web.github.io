@@ -12,11 +12,12 @@ import { Width, Height } from "./core.js";
 const SplitAt = { G850: [506, 503, 44], E200: [551, 548, 67], G815: [536, 532, 72] };
 /**
  * 表示の形の部品。
- * @param {string} mode "whole"（ケース全体）・"split"（左右の 2 つ）・"screen"（液晶と、その周りの 7 単位の枠だけ）。
+ * @param {string} mode "whole"（ケース全体）・"split"（左右の 2 つ）・"screen"（液晶と、その周りの 7 単位の枠だけ）・
+ *   "game"（screen と同じ範囲）。
  * @returns {{src: {x: number, y: number, w: number, h: number}}[]}
  */
 function piecesOf(mode) {
-  if (mode === "screen") return [{ src: { x: LcdRegion.x - 7, y: LcdRegion.y - 7, w: LcdRegion.w + 14, h: LcdRegion.h + 14 } }];
+  if (mode === "screen" || mode === "game") return [{ src: { x: LcdRegion.x - 7, y: LcdRegion.y - 7, w: LcdRegion.w + 14, h: LcdRegion.h + 14 } }];
   if (mode !== "split") return [{ src: { x: 0, y: 0, w: CanvasWidth, h: CanvasHeight } }];
   const [left, x, y] = SplitAt[family];
   return [{ src: { x: 0, y: 0, w: left, h: CanvasHeight } }, { src: { x, y, w: CanvasWidth - x, h: CanvasHeight - y } }];
@@ -62,6 +63,7 @@ export class Screen {
    * @param {number} w 幅（css 単位）。
    * @param {number} h 高さ（css 単位）。
    * @param {string} [mode="auto"] "whole"（全体）、"split"（2つに分けて上下）、"screen"（画面だけ）、
+   *   "game"（画面だけで、枠の印字を消したもの）、
    *   "auto"（高さが幅の 1.15 倍を超えれば split、でなければ whole）。
    * @param {number} [dpr] css の 1 単位を何ピクセルで描くか（ふだんは画面に合わせる。3 まで）。
    */
@@ -113,10 +115,10 @@ export class Screen {
   }
   /**
    * 画面だけの表示か。
-   * @returns {boolean} resize() の mode が "screen" なら true。
+   * @returns {boolean} resize() の mode が "screen" か "game" なら true。
    */
   get screenOnly() {
-    return this.mode === "screen";
+    return this.mode === "screen" || this.mode === "game";
   }
   /** ケースの絵のうち見せる範囲を、いちばん大きい部品の倍率で別の canvas に描いておく。 */
   renderCase() {
@@ -133,6 +135,12 @@ export class Screen {
       const g = canvas.getContext("2d");
       g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
       drawCase(g, keys, this.model);
+      if (this.mode === "game") {
+        // ゲームでは枠の印字（機種名・目盛りなど）を消す：印字のない角の色で枠を塗る（液晶は draw() で上に描く）。
+        const [r, gr, b] = g.getImageData(Math.floor(s), Math.floor(s), 1, 1).data;
+        g.fillStyle = `rgb(${r},${gr},${b})`;
+        g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      }
       return canvas;
     });
     this.caseImg = caseImg;
@@ -280,7 +288,7 @@ export class Screen {
 
 /**
  * 表示の形（whole・split・screen）に合わせて、ケースの部品を css の幅 w・高さ h に並べる。
- * @param {string} mode "whole"・"split"・"screen"（ほかの値は whole と同じ）。
+ * @param {string} mode "whole"・"split"・"screen"・"game"（ほかの値は whole と同じ）。
  * @param {number} w 幅（css 単位）。
  * @param {number} h 高さ（css 単位）。
  * @returns {{src: object, scale: number, ox: number, oy: number}[]} 部品ごとの、切り出す範囲 src、倍率 scale、
