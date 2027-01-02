@@ -147,6 +147,17 @@ check("状態を戻せる", core.restore(state), true);
 tap("CLS");
 type("A*2\n");
 check("戻した変数", rows()[1], "                     24.");
+// ROM なしのリセットは、聞かずに RAM も消す（プログラムと変数が残らない）。
+mode("PRO");
+type("10 PRINT 1\n");
+core.reset();
+settle();
+mode("RUN");
+type("A\n");
+const afterReset = rows()[1];
+mode("PRO");
+type("LIST\n");
+check("リセットで RAM が消える（変数とプログラム）", [afterReset, rows().some(r => r.includes("PRINT 1"))], ["                      0.", false]);
 
 // ---- 前に見つかった不具合 --------------------------------------------------------------------
 mode("RUN");

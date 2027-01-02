@@ -348,8 +348,9 @@ export class BuiltinCore extends Core {
   }
 
   // ---- 状態 ------------------------------------------------------------------------------------
-  /** @override */
+  /** @override ROM なしのリセットは、聞かずに RAM も消す（RAM が空なので、起動の boot() が作り直す）。 */
   reset() {
+    this.heap.fill(0, this.ramAt, this.ramAt + 0x8000);
     super.reset();
     this.frames = [];
   }

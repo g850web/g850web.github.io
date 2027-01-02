@@ -398,7 +398,7 @@ How it was made, what it was based on and what was kept the same as the original
 ## Saving, reset and erasing
 
 - **Saving**: the RAM is saved in the browser every 10 seconds and when you leave the page, and you carry on from there next time. It is saved separately for each ROM (and for no ROM). With several tabs open, you carry on from the tab used last. With a program in the URL, nothing is saved.
-- **Reset**: ⟲ at the top, or the RESET hole on the machine. The machine asks `MEMORY CLEAR O.K.? (Y/N)`: press N to keep the RAM, Y to clear it (as on the real machine). Without a ROM it does not ask, and keeps the RAM.
+- **Reset**: ⟲ at the top, or the RESET hole on the machine. The machine asks `MEMORY CLEAR O.K.? (Y/N)`: press N to keep the RAM, Y to clear it (as on the real machine). Without a ROM it does not ask, and clears the RAM.
 - **Erase**: "Erase RAM and start afresh" at the bottom of "?". Everything in RAM (BASIC programs and so on) is lost, and the machine asks `MEMORY CLEAR O.K.?` as on its first start (without a ROM it does not ask, and starts with empty RAM). When the page was opened with a program in the URL, the saved RAM is not erased.
 
 ## Not in this version

@@ -59,14 +59,18 @@ export async function openAfterimage() {
 }
 
 // ---- リセット ----------------------------------------------------------------------------------
-/** リセットボタン：キー入力を捨て、本体をリセットする（RAM は残る）。本体がなければ何もしない。 */
+/** リセットボタン：キー入力を捨て、本体をリセットする（RAM は残る。ROM なしでは消える）。本体がなければ何もしない。 */
 export function resetPin() {
   if (!app.core) return;
   input.clear();
   app.core.reset();
   sound.flush();
   resume();
-  notify(tr("リセットしました（RAM は残ります）。", "Reset (RAM is kept)."));
+  notify(
+    app.core.builtin
+      ? tr("リセットしました（ROM なしでは RAM も消えます）。", "Reset (without a ROM the RAM is erased too).")
+      : tr("リセットしました（RAM は残ります）。", "Reset (RAM is kept)."),
+  );
 }
 
 $("btnReset").addEventListener("click", resetPin);

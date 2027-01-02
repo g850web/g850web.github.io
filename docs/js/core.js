@@ -203,7 +203,7 @@ export class Core {
   release() {
     this.mod._g850_release_keys(this.handle);
   }
-  /** RESET ボタンを押したのと同じにする（CPU をリセットし、ROM の起動処理から動かす）。RAM は残る。 */
+  /** RESET ボタンを押したのと同じにする（CPU をリセットし、ROM の起動処理から動かす）。RAM は残る（ROM なしでは消す）。 */
   reset() {
     this.mod._g850_reset(this.handle);
   }
